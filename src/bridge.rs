@@ -1,6 +1,6 @@
 use crate::{
     model::MAX_CONTENT,
-    store::{BridgeError, Store},
+    store::{BridgeError, BridgeSearchParams, Store},
     APP_ID, INTERFACE, PATH,
 };
 use serde_json::{json, Value};
@@ -127,6 +127,105 @@ fn notify_changed(dbus: Option<&gio::DBusConnection>) {
     );
 }
 
+fn serialize_ok<T: serde::Serialize>(request_id: Value, value: T) -> Value {
+    match serde_json::to_value(value) {
+        Ok(val) => success_response(request_id, val),
+        Err(err) => error_response(request_id, "INTERNAL_ERROR", &err.to_string(), json!({})),
+    }
+}
+
+fn opt_bool(
+    params: &serde_json::Map<String, Value>,
+    key: &str,
+) -> std::result::Result<Option<bool>, String> {
+    match params.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(b)) => Ok(Some(*b)),
+        Some(_) => Err(format!("{key} must be a boolean")),
+    }
+}
+
+fn opt_i64(
+    params: &serde_json::Map<String, Value>,
+    key: &str,
+) -> std::result::Result<Option<i64>, String> {
+    match params.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_i64()
+            .map(Some)
+            .ok_or_else(|| format!("{key} must be an integer")),
+    }
+}
+
+fn opt_str<'a>(
+    params: &'a serde_json::Map<String, Value>,
+    key: &str,
+) -> std::result::Result<Option<&'a str>, String> {
+    match params.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.as_str())),
+        Some(_) => Err(format!("{key} must be a string or null")),
+    }
+}
+
+fn parse_search_params(
+    params: &serde_json::Map<String, Value>,
+) -> std::result::Result<BridgeSearchParams, String> {
+    let query = match opt_str(params, "query")? {
+        Some(q) => q.to_string(),
+        None => opt_str(params, "search")?.unwrap_or("").to_string(),
+    };
+    let folder_id = opt_i64(params, "folder_id")?;
+    let include_history = opt_bool(params, "include_history")?.unwrap_or(false);
+    let kind = opt_str(params, "kind")?.unwrap_or("").to_string();
+    if !matches!(kind.as_str(), "" | "text" | "link") {
+        return Err("kind must be '', 'text', or 'link'".to_string());
+    }
+    let source = opt_str(params, "source")?.unwrap_or("").to_string();
+    let since = opt_i64(params, "since")?.unwrap_or(0);
+    if since < 0 {
+        return Err("since must be >= 0".to_string());
+    }
+    let until = opt_i64(params, "until")?.unwrap_or(0);
+    if until < 0 {
+        return Err("until must be >= 0".to_string());
+    }
+    let category_id = opt_i64(params, "category_id")?;
+    if category_id.is_some_and(|v| v < 0) {
+        return Err("category_id must be >= 0".to_string());
+    }
+    let subcategory_id = opt_i64(params, "subcategory_id")?;
+    if subcategory_id.is_some_and(|v| v <= 0) {
+        return Err("subcategory_id must be > 0".to_string());
+    }
+    let comment = opt_str(params, "comment")?.unwrap_or("").to_string();
+    let pinned = opt_bool(params, "pinned")?;
+    let limit = opt_i64(params, "limit")?.unwrap_or(50);
+    if limit <= 0 {
+        return Err("limit must be > 0".to_string());
+    }
+    let offset = opt_i64(params, "offset")?.unwrap_or(0);
+    if offset < 0 {
+        return Err("offset must be >= 0".to_string());
+    }
+    Ok(BridgeSearchParams {
+        query,
+        folder_id,
+        include_history,
+        kind,
+        source,
+        since,
+        until,
+        category_id,
+        subcategory_id,
+        comment,
+        pinned,
+        limit,
+        offset,
+    })
+}
+
 fn handle_request_line(
     line: &str,
     store: &mut std::result::Result<Store, String>,
@@ -225,7 +324,35 @@ fn handle_request_line(
                     json!({}),
                 );
             };
-            match store.bridge_list_items(folder_id) {
+            let limit = match opt_i64(&params, "limit") {
+                Ok(Some(v)) if v <= 0 => {
+                    return error_response(
+                        request_id,
+                        "INVALID_REQUEST",
+                        "limit must be > 0",
+                        json!({}),
+                    );
+                }
+                Ok(v) => v,
+                Err(msg) => {
+                    return error_response(request_id, "INVALID_REQUEST", &msg, json!({}));
+                }
+            };
+            let offset = match opt_i64(&params, "offset") {
+                Ok(Some(v)) if v < 0 => {
+                    return error_response(
+                        request_id,
+                        "INVALID_REQUEST",
+                        "offset must be >= 0",
+                        json!({}),
+                    );
+                }
+                Ok(v) => v,
+                Err(msg) => {
+                    return error_response(request_id, "INVALID_REQUEST", &msg, json!({}));
+                }
+            };
+            match store.bridge_list_items(folder_id, limit, offset) {
                 Ok(items) => success_response(request_id, json!({ "items": items })),
                 Err(err) => map_bridge_error(request_id, err),
             }
@@ -240,12 +367,7 @@ fn handle_request_line(
                 );
             };
             match store.bridge_read_item(id) {
-                Ok(item) => match serde_json::to_value(item) {
-                    Ok(val) => success_response(request_id, val),
-                    Err(err) => {
-                        error_response(request_id, "INTERNAL_ERROR", &err.to_string(), json!({}))
-                    }
-                },
+                Ok(item) => serialize_ok(request_id, item),
                 Err(err) => map_bridge_error(request_id, err),
             }
         }
@@ -259,12 +381,7 @@ fn handle_request_line(
                 );
             };
             match store.bridge_read_item_details(id) {
-                Ok(details) => match serde_json::to_value(details) {
-                    Ok(val) => success_response(request_id, val),
-                    Err(err) => {
-                        error_response(request_id, "INTERNAL_ERROR", &err.to_string(), json!({}))
-                    }
-                },
+                Ok(details) => serialize_ok(request_id, details),
                 Err(err) => map_bridge_error(request_id, err),
             }
         }
@@ -294,34 +411,121 @@ fn handle_request_line(
                     json!({}),
                 );
             };
-            let title = match params.get("title") {
-                None | Some(Value::Null) => None,
-                Some(Value::String(s)) => Some(s.as_str()),
-                Some(_) => {
-                    return error_response(
-                        request_id,
-                        "INVALID_REQUEST",
-                        "title must be a string or null",
-                        json!({}),
-                    );
+            let title = match opt_str(&params, "title") {
+                Ok(t) => t,
+                Err(msg) => {
+                    return error_response(request_id, "INVALID_REQUEST", &msg, json!({}));
                 }
             };
             match store.bridge_save_item(id, content, expected_revision, title) {
                 Ok(res) => {
                     notify_changed(dbus);
-                    match serde_json::to_value(res) {
-                        Ok(val) => success_response(request_id, val),
-                        Err(err) => error_response(
-                            request_id,
-                            "INTERNAL_ERROR",
-                            &err.to_string(),
-                            json!({}),
-                        ),
-                    }
+                    serialize_ok(request_id, res)
                 }
                 Err(err) => map_bridge_error(request_id, err),
             }
         }
+        "create_item" => {
+            let Some(content) = params.get("content").and_then(Value::as_str) else {
+                return error_response(
+                    request_id,
+                    "INVALID_REQUEST",
+                    "Missing or invalid content",
+                    json!({}),
+                );
+            };
+            let title = match opt_str(&params, "title") {
+                Ok(t) => t,
+                Err(msg) => {
+                    return error_response(request_id, "INVALID_REQUEST", &msg, json!({}));
+                }
+            };
+            match store.bridge_create_item(title, content) {
+                Ok(item) => {
+                    notify_changed(dbus);
+                    serialize_ok(request_id, item)
+                }
+                Err(err) => map_bridge_error(request_id, err),
+            }
+        }
+        "rename_item" => {
+            let Some(id) = params.get("id").and_then(Value::as_i64) else {
+                return error_response(
+                    request_id,
+                    "INVALID_REQUEST",
+                    "Missing or invalid id",
+                    json!({}),
+                );
+            };
+            let Some(title) = params.get("title").and_then(Value::as_str) else {
+                return error_response(
+                    request_id,
+                    "INVALID_REQUEST",
+                    "Missing or invalid title",
+                    json!({}),
+                );
+            };
+            let expected_revision = match opt_str(&params, "expected_revision") {
+                Ok(r) => r,
+                Err(msg) => {
+                    return error_response(request_id, "INVALID_REQUEST", &msg, json!({}));
+                }
+            };
+            match store.bridge_rename_item(id, title, expected_revision) {
+                Ok(res) => {
+                    notify_changed(dbus);
+                    serialize_ok(request_id, res)
+                }
+                Err(err) => map_bridge_error(request_id, err),
+            }
+        }
+        "move_item" => {
+            let Some(id) = params.get("id").and_then(Value::as_i64) else {
+                return error_response(
+                    request_id,
+                    "INVALID_REQUEST",
+                    "Missing or invalid id",
+                    json!({}),
+                );
+            };
+            let Some(folder_id) = params.get("folder_id").and_then(Value::as_i64) else {
+                return error_response(
+                    request_id,
+                    "INVALID_REQUEST",
+                    "Missing or invalid folder_id",
+                    json!({}),
+                );
+            };
+            let expected_revision = match opt_str(&params, "expected_revision") {
+                Ok(r) => r,
+                Err(msg) => {
+                    return error_response(request_id, "INVALID_REQUEST", &msg, json!({}));
+                }
+            };
+            match store.bridge_move_item(id, folder_id, expected_revision) {
+                Ok(res) => {
+                    notify_changed(dbus);
+                    serialize_ok(request_id, res)
+                }
+                Err(err) => map_bridge_error(request_id, err),
+            }
+        }
+        "search_items" => {
+            let search_params = match parse_search_params(&params) {
+                Ok(p) => p,
+                Err(msg) => {
+                    return error_response(request_id, "INVALID_REQUEST", &msg, json!({}));
+                }
+            };
+            match store.bridge_search_items(&search_params) {
+                Ok(items) => success_response(request_id, json!({ "items": items })),
+                Err(err) => map_bridge_error(request_id, err),
+            }
+        }
+        "list_filters" => match store.bridge_list_filters() {
+            Ok(filters) => serialize_ok(request_id, filters),
+            Err(err) => map_bridge_error(request_id, err),
+        },
         _ => error_response(
             request_id,
             "INVALID_REQUEST",
@@ -565,5 +769,119 @@ mod tests {
             save["result"]["revision"]
         );
         assert_eq!(conflict["error"]["details"]["content"], "Body 2");
+    }
+
+    #[test]
+    fn handles_create_rename_move_search_filters_and_pagination() {
+        let mut store = memory_store();
+        {
+            let s = store.as_mut().unwrap();
+            s.capture("History match alpha", "Firefox", "firefox", false)
+                .unwrap();
+            s.create_group("Archive").unwrap();
+        }
+        let archive_id = store
+            .as_ref()
+            .unwrap()
+            .groups()
+            .unwrap()
+            .into_iter()
+            .find(|g| g.id > 1)
+            .unwrap()
+            .id;
+
+        let created = handle_request_line(
+            r#"{"request_id":10,"method":"create_item","params":{"title":"Draft","content":"Alpha note body"}}"#,
+            &mut store,
+            None,
+        );
+        assert_eq!(created["ok"], true);
+        assert_eq!(created["result"]["folder_id"], 1);
+        assert_eq!(created["result"]["title"], "Draft");
+        let note_id = created["result"]["id"].as_i64().unwrap();
+        let rev1 = created["result"]["revision"].as_str().unwrap().to_string();
+
+        let renamed = handle_request_line(
+            &format!(
+                r#"{{"request_id":11,"method":"rename_item","params":{{"id":{note_id},"title":"Renamed Draft","expected_revision":"{rev1}"}}}}"#
+            ),
+            &mut store,
+            None,
+        );
+        assert_eq!(renamed["ok"], true);
+        assert_eq!(renamed["result"]["title"], "Renamed Draft");
+        let rev2 = renamed["result"]["revision"].as_str().unwrap().to_string();
+
+        let moved = handle_request_line(
+            &format!(
+                r#"{{"request_id":12,"method":"move_item","params":{{"id":{note_id},"folder_id":{archive_id},"expected_revision":"{rev2}"}}}}"#
+            ),
+            &mut store,
+            None,
+        );
+        assert_eq!(moved["ok"], true);
+        assert_eq!(moved["result"]["folder_id"], archive_id);
+
+        // Second note in Notes for pagination + search test
+        handle_request_line(
+            r#"{"request_id":13,"method":"create_item","params":{"title":"Link","content":"https://example.com"}}"#,
+            &mut store,
+            None,
+        );
+        handle_request_line(
+            r#"{"request_id":14,"method":"create_item","params":{"title":"Another","content":"Second note"}}"#,
+            &mut store,
+            None,
+        );
+        let paged = handle_request_line(
+            r#"{"request_id":15,"method":"list_items","params":{"folder_id":1,"limit":1,"offset":1}}"#,
+            &mut store,
+            None,
+        );
+        assert_eq!(paged["ok"], true);
+        assert_eq!(paged["result"]["items"].as_array().unwrap().len(), 1);
+
+        let bad_limit = handle_request_line(
+            r#"{"request_id":16,"method":"list_items","params":{"folder_id":1,"limit":0}}"#,
+            &mut store,
+            None,
+        );
+        assert_eq!(bad_limit["ok"], false);
+        assert_eq!(bad_limit["error"]["code"], "INVALID_REQUEST");
+
+        let search_notes = handle_request_line(
+            r#"{"request_id":17,"method":"search_items","params":{"query":"alpha","include_history":false}}"#,
+            &mut store,
+            None,
+        );
+        assert_eq!(search_notes["ok"], true);
+        assert_eq!(search_notes["result"]["items"].as_array().unwrap().len(), 1);
+        assert_eq!(search_notes["result"]["items"][0]["id"], note_id);
+        assert_eq!(search_notes["result"]["items"][0]["folder_name"], "Archive");
+
+        let search_all = handle_request_line(
+            r#"{"request_id":18,"method":"search_items","params":{"query":"alpha","include_history":true}}"#,
+            &mut store,
+            None,
+        );
+        assert_eq!(search_all["ok"], true);
+        assert_eq!(search_all["result"]["items"].as_array().unwrap().len(), 2);
+
+        let bad_kind = handle_request_line(
+            r#"{"request_id":19,"method":"search_items","params":{"kind":"image"}}"#,
+            &mut store,
+            None,
+        );
+        assert_eq!(bad_kind["ok"], false);
+        assert_eq!(bad_kind["error"]["code"], "INVALID_REQUEST");
+
+        let filters = handle_request_line(
+            r#"{"request_id":20,"method":"list_filters"}"#,
+            &mut store,
+            None,
+        );
+        assert_eq!(filters["ok"], true);
+        assert_eq!(filters["result"]["sources"], json!(["Firefox"]));
+        assert_eq!(filters["result"]["classification_enabled"], false);
     }
 }

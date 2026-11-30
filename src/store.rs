@@ -15,7 +15,8 @@ const ITEM_FILTER_SQL: &str = "(?1=-1 OR group_id=?1) AND (instr(unicode_lower(c
          OR EXISTS(SELECT 1 FROM item_classifications a WHERE a.item_id=items.id AND a.category_id=?7))
     AND (?8 IS NULL OR EXISTS(SELECT 1 FROM item_classifications a WHERE a.item_id=items.id AND a.subcategory_id=?8))
     AND (?9='' OR EXISTS(SELECT 1 FROM item_classifications a WHERE a.item_id=items.id AND instr(unicode_lower(a.comment),?9)>0))
-    AND (?10 IS NULL OR (?10=1 AND pinned_at>0) OR (?10=0 AND pinned_at=0))";
+    AND (?10 IS NULL OR (?10=1 AND pinned_at>0) OR (?10=0 AND pinned_at=0))
+    AND (?11=0 OR group_id>=1)";
 
 const ITEM_ORDER_SQL: &str =
     "CASE WHEN ?1>=1 AND pinned_at>0 THEN 1 ELSE 0 END DESC, CASE WHEN ?1>=1 AND pinned_at>0 THEN pinned_at ELSE 0 END DESC, copied_at DESC, id DESC";
@@ -254,7 +255,7 @@ impl Store {
         };
         let pattern = query.search.to_lowercase();
         let mut stmt = self.db.prepare(&format!(
-            "SELECT * FROM items WHERE {ITEM_FILTER_SQL} ORDER BY {ITEM_ORDER_SQL} LIMIT ?11 OFFSET ?12"
+            "SELECT * FROM items WHERE {ITEM_FILTER_SQL} ORDER BY {ITEM_ORDER_SQL} LIMIT ?12 OFFSET ?13"
         ))?;
         let items = stmt
             .query_map(
@@ -269,6 +270,7 @@ impl Store {
                     query.subcategory_id,
                     query.comment.to_lowercase(),
                     query.pinned.map(i64::from),
+                    i64::from(query.exclude_history),
                     limit,
                     query.offset.max(0)
                 ],
@@ -293,7 +295,8 @@ impl Store {
                     query.category_id,
                     query.subcategory_id,
                     query.comment.to_lowercase(),
-                    query.pinned.map(i64::from)
+                    query.pinned.map(i64::from),
+                    i64::from(query.exclude_history)
                 ],
                 |r| r.get(0),
             )?
@@ -543,6 +546,69 @@ pub struct BridgeSaveResult {
     pub updated_at: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BridgeRenameResult {
+    pub id: i64,
+    pub folder_id: i64,
+    pub title: String,
+    pub revision: String,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BridgeMoveResult {
+    pub id: i64,
+    pub folder_id: i64,
+    pub pinned_at: i64,
+    pub revision: String,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct BridgeSearchParams {
+    pub query: String,
+    pub folder_id: Option<i64>,
+    pub include_history: bool,
+    pub kind: String,
+    pub source: String,
+    pub since: i64,
+    pub until: i64,
+    pub category_id: Option<i64>,
+    pub subcategory_id: Option<i64>,
+    pub comment: String,
+    pub pinned: Option<bool>,
+    pub limit: i64,
+    pub offset: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BridgeSearchItem {
+    pub id: i64,
+    pub folder_id: i64,
+    pub folder_name: String,
+    pub title: String,
+    pub snippet: String,
+    pub kind: String,
+    pub origin: String,
+    pub source: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub copied_at: i64,
+    pub pinned_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BridgeFilters {
+    pub sources: Vec<String>,
+    pub classification_enabled: bool,
+    pub comments_enabled: bool,
+    pub categories: Vec<Category>,
+}
+
+const MAX_BRIDGE_TITLE_BYTES: usize = 4096;
+const BRIDGE_SNIPPET_CHARS: usize = 160;
+const BRIDGE_SNIPPET_LEAD_CHARS: usize = 48;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BridgeError {
     NotFound(String),
@@ -576,6 +642,87 @@ fn hex_encode(bytes: &[u8]) -> String {
     out
 }
 
+fn validate_bridge_content(content: &str) -> std::result::Result<(), BridgeError> {
+    if content.len() > MAX_CONTENT {
+        return Err(BridgeError::ContentTooLarge {
+            max_bytes: MAX_CONTENT,
+            actual_bytes: content.len(),
+        });
+    }
+    if content.trim().is_empty() || content.contains('\0') {
+        return Err(BridgeError::InvalidContent(
+            "Content must not be empty or contain NUL characters".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_bridge_title(title: &str) -> std::result::Result<&str, BridgeError> {
+    if title.contains('\0') {
+        return Err(BridgeError::InvalidContent(
+            "Title must not contain NUL characters".to_string(),
+        ));
+    }
+    let trimmed = title.trim();
+    if trimmed.len() > MAX_BRIDGE_TITLE_BYTES {
+        return Err(BridgeError::InvalidContent(
+            "Title exceeds maximum length".to_string(),
+        ));
+    }
+    Ok(trimmed)
+}
+
+fn build_search_snippet(content: &str, query: &str) -> String {
+    let normalized: String = content.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.is_empty() {
+        return String::new();
+    }
+    let orig_chars: Vec<char> = normalized.chars().collect();
+    let needle: Vec<char> = query
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .flat_map(|c| c.to_lowercase())
+        .collect();
+
+    let match_char_idx = if !needle.is_empty() {
+        let mut lower_chars = Vec::with_capacity(orig_chars.len());
+        let mut lower_to_orig = Vec::with_capacity(orig_chars.len());
+        for (idx, ch) in orig_chars.iter().enumerate() {
+            for lc in ch.to_lowercase() {
+                lower_chars.push(lc);
+                lower_to_orig.push(idx);
+            }
+        }
+        lower_chars
+            .windows(needle.len())
+            .position(|w| w == needle.as_slice())
+            .map(|pos| lower_to_orig[pos])
+    } else {
+        None
+    };
+
+    let mut start = match match_char_idx {
+        Some(idx) => idx.saturating_sub(BRIDGE_SNIPPET_LEAD_CHARS),
+        None => 0,
+    };
+    let end = (start + BRIDGE_SNIPPET_CHARS).min(orig_chars.len());
+    if end == orig_chars.len() {
+        start = end.saturating_sub(BRIDGE_SNIPPET_CHARS);
+    }
+
+    let mut out = String::new();
+    if start > 0 {
+        out.push('…');
+    }
+    out.extend(&orig_chars[start..end]);
+    if end < orig_chars.len() {
+        out.push('…');
+    }
+    out
+}
+
 impl Store {
     pub fn bridge_list_folders(
         &self,
@@ -605,6 +752,8 @@ impl Store {
     pub fn bridge_list_items(
         &mut self,
         folder_id: i64,
+        limit: Option<i64>,
+        offset: Option<i64>,
     ) -> std::result::Result<Vec<BridgeItemSummary>, BridgeError> {
         let tx = self
             .db
@@ -619,6 +768,8 @@ impl Store {
                 "Folder {folder_id} does not exist"
             )));
         }
+        let sql_limit = limit.unwrap_or(-1);
+        let sql_offset = offset.unwrap_or(0).max(0);
         let mut stmt = tx.prepare(
             "SELECT i.id, i.group_id, i.title, i.updated_at, i.created_at,
                     CASE WHEN i.group_id >= 1 THEN i.pinned_at ELSE 0 END,
@@ -628,10 +779,11 @@ impl Store {
              WHERE i.group_id = ?1
              ORDER BY CASE WHEN ?1 >= 1 AND i.pinned_at > 0 THEN 1 ELSE 0 END DESC,
                       CASE WHEN ?1 >= 1 AND i.pinned_at > 0 THEN i.pinned_at ELSE 0 END DESC,
-                      i.copied_at DESC, i.id DESC",
+                      i.copied_at DESC, i.id DESC
+             LIMIT ?2 OFFSET ?3",
         )?;
         let items = stmt
-            .query_map([folder_id], |r| {
+            .query_map(params![folder_id, sql_limit, sql_offset], |r| {
                 let token: Vec<u8> = r.get(6)?;
                 Ok(BridgeItemSummary {
                     id: r.get(0)?,
@@ -755,17 +907,11 @@ impl Store {
         expected_revision: &str,
         title: Option<&str>,
     ) -> std::result::Result<BridgeSaveResult, BridgeError> {
-        if content.len() > MAX_CONTENT {
-            return Err(BridgeError::ContentTooLarge {
-                max_bytes: MAX_CONTENT,
-                actual_bytes: content.len(),
-            });
-        }
-        if content.trim().is_empty() || content.contains('\0') {
-            return Err(BridgeError::InvalidContent(
-                "Content must not be empty or contain NUL characters".to_string(),
-            ));
-        }
+        validate_bridge_content(content)?;
+        let validated_title = match title {
+            Some(t) => Some(validate_bridge_title(t)?),
+            None => None,
+        };
 
         let tx = self
             .db
@@ -799,7 +945,7 @@ impl Store {
             });
         }
 
-        let new_title = title.unwrap_or(&existing_title);
+        let new_title = validated_title.unwrap_or(&existing_title);
         let updated_at = now();
         tx.execute(
             "UPDATE items SET title=?1, content=?2, kind=?3, updated_at=?4 WHERE id=?5",
@@ -816,6 +962,219 @@ impl Store {
             id,
             revision: hex_encode(&new_token),
             updated_at,
+        })
+    }
+
+    pub fn bridge_create_item(
+        &mut self,
+        title: Option<&str>,
+        content: &str,
+    ) -> std::result::Result<BridgeItem, BridgeError> {
+        validate_bridge_content(content)?;
+        let normalized_title = validate_bridge_title(title.unwrap_or(""))?;
+        let id = self
+            .save_item(None, normalized_title, content)
+            .map_err(|e| BridgeError::Internal(e.to_string()))?;
+        self.bridge_read_item(id)
+    }
+
+    pub fn bridge_rename_item(
+        &mut self,
+        id: i64,
+        title: &str,
+        expected_revision: Option<&str>,
+    ) -> std::result::Result<BridgeRenameResult, BridgeError> {
+        let normalized_title = validate_bridge_title(title)?;
+        let current = self.bridge_read_item(id)?;
+        if current.folder_id == 0 {
+            return Err(BridgeError::Forbidden(
+                "History items cannot be renamed via bridge".to_string(),
+            ));
+        }
+        if let Some(expected) = expected_revision {
+            if current.revision != expected {
+                return Err(BridgeError::Conflict {
+                    current_revision: current.revision,
+                    title: current.title,
+                    content: current.content,
+                    updated_at: current.updated_at,
+                });
+            }
+        }
+        self.rename(id, normalized_title)
+            .map_err(|e| BridgeError::Internal(e.to_string()))?;
+        let updated = self.bridge_read_item(id)?;
+        Ok(BridgeRenameResult {
+            id: updated.id,
+            folder_id: updated.folder_id,
+            title: updated.title,
+            revision: updated.revision,
+            updated_at: updated.updated_at,
+        })
+    }
+
+    pub fn bridge_move_item(
+        &mut self,
+        id: i64,
+        folder_id: i64,
+        expected_revision: Option<&str>,
+    ) -> std::result::Result<BridgeMoveResult, BridgeError> {
+        if folder_id == 0 {
+            return Err(BridgeError::Forbidden(
+                "Items cannot be moved to History via bridge".to_string(),
+            ));
+        }
+        if folder_id < 0 {
+            return Err(BridgeError::NotFound(format!(
+                "Folder {folder_id} does not exist"
+            )));
+        }
+        let current = self.bridge_read_item(id)?;
+        if current.folder_id == 0 {
+            return Err(BridgeError::Forbidden(
+                "History items cannot be moved via bridge".to_string(),
+            ));
+        }
+        let groups = self
+            .groups()
+            .map_err(|e| BridgeError::Internal(e.to_string()))?;
+        if !groups.iter().any(|g| g.id == folder_id) {
+            return Err(BridgeError::NotFound(format!(
+                "Folder {folder_id} does not exist"
+            )));
+        }
+        if let Some(expected) = expected_revision {
+            if current.revision != expected {
+                return Err(BridgeError::Conflict {
+                    current_revision: current.revision,
+                    title: current.title,
+                    content: current.content,
+                    updated_at: current.updated_at,
+                });
+            }
+        }
+        self.move_item(id, folder_id)
+            .map_err(|e| BridgeError::Internal(e.to_string()))?;
+        let updated = self.bridge_read_item(id)?;
+        Ok(BridgeMoveResult {
+            id: updated.id,
+            folder_id: updated.folder_id,
+            pinned_at: updated.pinned_at,
+            revision: updated.revision,
+            updated_at: updated.updated_at,
+        })
+    }
+
+    pub fn bridge_search_items(
+        &self,
+        params: &BridgeSearchParams,
+    ) -> std::result::Result<Vec<BridgeSearchItem>, BridgeError> {
+        let settings = self.effective_settings();
+        let groups = self
+            .groups()
+            .map_err(|e| BridgeError::Internal(e.to_string()))?;
+        let mut folder_names: std::collections::HashMap<i64, String> =
+            groups.into_iter().map(|g| (g.id, g.name)).collect();
+        folder_names
+            .entry(0)
+            .or_insert_with(|| "History".to_string());
+
+        let (group_id, exclude_history) = match params.folder_id {
+            Some(fid) => {
+                if !folder_names.contains_key(&fid) {
+                    return Err(BridgeError::NotFound(format!(
+                        "Folder {fid} does not exist"
+                    )));
+                }
+                (fid, false)
+            }
+            None => (-1, !params.include_history),
+        };
+
+        let query = Query {
+            metadata_only: false,
+            search: params.query.clone(),
+            group_id,
+            exclude_history,
+            kind: params.kind.clone(),
+            source: params.source.clone(),
+            since: params.since,
+            until: params.until,
+            category_id: if settings.classification_enabled {
+                params.category_id
+            } else {
+                None
+            },
+            subcategory_id: if settings.classification_enabled {
+                params.subcategory_id
+            } else {
+                None
+            },
+            comment: if settings.comments_enabled {
+                params.comment.clone()
+            } else {
+                String::new()
+            },
+            pinned: params.pinned,
+            limit: if params.limit <= 0 {
+                50
+            } else {
+                params.limit.min(200)
+            },
+            offset: params.offset.max(0),
+        };
+
+        let items = self
+            .query(&query)
+            .map_err(|e| BridgeError::Internal(e.to_string()))?;
+
+        Ok(items
+            .into_iter()
+            .map(|item| {
+                let folder_name = folder_names
+                    .get(&item.group_id)
+                    .cloned()
+                    .unwrap_or_else(|| "Notes".to_string());
+                let pinned_at = if item.group_id >= 1 {
+                    item.pinned_at
+                } else {
+                    0
+                };
+                let snippet = build_search_snippet(&item.content, &params.query);
+                BridgeSearchItem {
+                    id: item.id,
+                    folder_id: item.group_id,
+                    folder_name,
+                    title: item.title,
+                    snippet,
+                    kind: item.kind,
+                    origin: item.origin,
+                    source: item.source,
+                    created_at: item.created_at,
+                    updated_at: item.updated_at,
+                    copied_at: item.copied_at,
+                    pinned_at,
+                }
+            })
+            .collect())
+    }
+
+    pub fn bridge_list_filters(&self) -> std::result::Result<BridgeFilters, BridgeError> {
+        let settings = self.effective_settings();
+        let sources = self
+            .sources()
+            .map_err(|e| BridgeError::Internal(e.to_string()))?;
+        let categories = if settings.classification_enabled {
+            self.categories()
+                .map_err(|e| BridgeError::Internal(e.to_string()))?
+        } else {
+            Vec::new()
+        };
+        Ok(BridgeFilters {
+            sources,
+            classification_enabled: settings.classification_enabled,
+            comments_enabled: settings.comments_enabled,
+            categories,
         })
     }
 }
@@ -1322,11 +1681,16 @@ mod tests {
         assert_eq!(with_history[0].item_count, 1);
 
         assert!(matches!(
-            s.bridge_list_items(999),
+            s.bridge_list_items(999, None, None),
             Err(BridgeError::NotFound(_))
         ));
-        let items = s.bridge_list_items(1).unwrap();
+        let items = s.bridge_list_items(1, None, None).unwrap();
         assert_eq!(items.len(), 2);
+        assert_eq!(s.bridge_list_items(1, Some(1), Some(0)).unwrap().len(), 1);
+        assert_eq!(
+            s.bridge_list_items(1, Some(1), Some(1)).unwrap()[0].id,
+            second
+        );
         assert_eq!(items[0].id, first);
         assert!(items[0].pinned_at > 0);
         assert_eq!(items[1].id, second);
@@ -1351,7 +1715,7 @@ mod tests {
     fn bridge_save_item_validates_conflicts_history_and_updates_revision() {
         let mut s = store();
         s.capture("History clip", "App", "", false).unwrap();
-        let history_id = s.bridge_list_items(0).unwrap()[0].id;
+        let history_id = s.bridge_list_items(0, None, None).unwrap()[0].id;
         let note_id = s.save_item(None, "Original", "Initial body").unwrap();
         let initial = s.bridge_read_item(note_id).unwrap();
 
@@ -1504,5 +1868,160 @@ mod tests {
         ));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bridge_create_rename_move_search_and_filters() {
+        let mut s = store();
+        s.capture("History secret clip кириллица", "Terminal", "kitty", false)
+            .unwrap();
+        let history_id = s.bridge_list_items(0, None, None).unwrap()[0].id;
+        s.create_group("Work").unwrap();
+        let work_id = s
+            .groups()
+            .unwrap()
+            .into_iter()
+            .find(|g| g.id > 1)
+            .unwrap()
+            .id;
+
+        // Create always goes into Notes (group_id = 1) and validates content/title
+        assert!(matches!(
+            s.bridge_create_item(Some("Empty"), "   \n "),
+            Err(BridgeError::InvalidContent(_))
+        ));
+        assert!(matches!(
+            s.bridge_create_item(Some("bad\0title"), "Body"),
+            Err(BridgeError::InvalidContent(_))
+        ));
+        let created = s
+            .bridge_create_item(
+                Some("  План релиза  "),
+                "Первый абзац.\nЗдесь важное слово Кириллица внутри большого текста.\nКонец.",
+            )
+            .unwrap();
+        assert_eq!(created.folder_id, 1);
+        assert_eq!(created.title, "План релиза");
+        assert_eq!(created.revision.len(), 32);
+
+        let link_note = s
+            .bridge_create_item(Some("Docs"), "https://example.org/docs")
+            .unwrap();
+        s.set_pinned(created.id, true).unwrap();
+        let pinned_item = s.bridge_read_item(created.id).unwrap();
+        assert!(pinned_item.pinned_at > 0);
+
+        // Rename item (supports expected_revision & clearing title; blocks History)
+        assert!(matches!(
+            s.bridge_rename_item(history_id, "Nope", None),
+            Err(BridgeError::Forbidden(_))
+        ));
+        assert!(matches!(
+            s.bridge_rename_item(created.id, "Conflict", Some("0000")),
+            Err(BridgeError::Conflict { .. })
+        ));
+        let renamed = s
+            .bridge_rename_item(created.id, "  Новый план  ", Some(&pinned_item.revision))
+            .unwrap();
+        assert_eq!(renamed.title, "Новый план");
+        assert_ne!(renamed.revision, pinned_item.revision);
+        let cleared = s.bridge_rename_item(link_note.id, "   ", None).unwrap();
+        assert_eq!(cleared.title, "");
+
+        // Move item (clears pin on folder switch; blocks History in both directions)
+        assert!(matches!(
+            s.bridge_move_item(created.id, 0, None),
+            Err(BridgeError::Forbidden(_))
+        ));
+        assert!(matches!(
+            s.bridge_move_item(history_id, 1, None),
+            Err(BridgeError::Forbidden(_))
+        ));
+        assert!(matches!(
+            s.bridge_move_item(created.id, 9999, None),
+            Err(BridgeError::NotFound(_))
+        ));
+        assert!(matches!(
+            s.bridge_move_item(created.id, work_id, Some(&pinned_item.revision)),
+            Err(BridgeError::Conflict { .. })
+        ));
+        let moved = s
+            .bridge_move_item(created.id, work_id, Some(&renamed.revision))
+            .unwrap();
+        assert_eq!(moved.folder_id, work_id);
+        assert_eq!(moved.pinned_at, 0);
+        assert_ne!(moved.revision, renamed.revision);
+
+        // Search excludes History by default, finds Cyrillic case-insensitively, builds snippet
+        let notes_hits = s
+            .bridge_search_items(&BridgeSearchParams {
+                query: "КИРИЛЛИЦА".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(notes_hits.len(), 1);
+        assert_eq!(notes_hits[0].id, created.id);
+        assert_eq!(notes_hits[0].folder_name, "Work");
+        assert!(notes_hits[0].snippet.contains("Кириллица"));
+
+        let all_hits = s
+            .bridge_search_items(&BridgeSearchParams {
+                query: "кириллица".into(),
+                include_history: true,
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(all_hits.len(), 2);
+
+        let link_hits = s
+            .bridge_search_items(&BridgeSearchParams {
+                kind: "link".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(link_hits.len(), 1);
+        assert_eq!(link_hits[0].id, link_note.id);
+
+        // Filters & classification gating
+        let cat = s.create_category("Product").unwrap();
+        s.set_item_classification(
+            created.id,
+            &ItemClassification {
+                category_id: Some(cat),
+                subcategory_id: None,
+                comment: "SecretNote".into(),
+            },
+        )
+        .unwrap();
+
+        let f_off = s.bridge_list_filters().unwrap();
+        assert!(!f_off.classification_enabled);
+        assert!(f_off.categories.is_empty());
+        assert_eq!(f_off.sources, vec!["Terminal".to_string()]);
+        assert!(s
+            .bridge_search_items(&BridgeSearchParams {
+                category_id: Some(cat),
+                comment: "secretnote".into(),
+                ..Default::default()
+            })
+            .unwrap()
+            .iter()
+            .any(|i| i.id == link_note.id));
+
+        s.settings.classification_enabled = true;
+        s.settings.comments_enabled = true;
+        let f_on = s.bridge_list_filters().unwrap();
+        assert!(f_on.classification_enabled);
+        assert_eq!(f_on.categories.len(), 1);
+        assert_eq!(f_on.categories[0].name, "Product");
+        let cat_hits = s
+            .bridge_search_items(&BridgeSearchParams {
+                category_id: Some(cat),
+                comment: "secretnote".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(cat_hits.len(), 1);
+        assert_eq!(cat_hits[0].id, created.id);
     }
 }

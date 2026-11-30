@@ -32,14 +32,14 @@ pub struct Group {
     pub name: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Category {
     pub id: i64,
     pub name: String,
     pub children: Vec<Subcategory>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Subcategory {
     pub id: i64,
     pub name: String,
@@ -59,6 +59,7 @@ pub struct Query {
     pub search: String,
     /// -1 searches all collections; 0 History, 1 Notes, >=2 custom folders.
     pub group_id: i64,
+    pub exclude_history: bool,
     pub kind: String,
     pub source: String,
     pub since: i64,
@@ -78,6 +79,7 @@ impl Query {
     pub fn same_filter(&self, other: &Self) -> bool {
         self.search == other.search
             && self.group_id == other.group_id
+            && self.exclude_history == other.exclude_history
             && self.kind == other.kind
             && self.source == other.source
             && self.since == other.since
