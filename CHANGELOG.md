@@ -3,6 +3,14 @@
 Release availability and publication dates are recorded in
 [GitHub Releases](https://github.com/OleksiyM/GnomeClipNotes/releases).
 
+## 1.7.0 — 2026-11-30
+
+### IDE Companion & Headless Bridge
+
+- **Built-in SSH connection mode (`companion-ide/`):** Added `gnomeClipNotes.connectionMode` (`"local"` | `"ssh"`), `gnomeClipNotes.sshHost`, and optional `gnomeClipNotes.remoteBridgePath` so remote IDEs (such as on macOS) connect directly over `ssh -T` with `sshHost` option-injection validation and automatic `DBUS_SESSION_BUS_ADDRESS` setup on the Linux host without manual wrapper scripts.
+- **Create, search, rename, and move notes in the IDE:** Added `New Note` (opening a deferred local RAM draft `draft_<seq>_<slug>.md` that persists to `Notes` via `create_item` only on its first non-empty save), live `Search Notes` QuickPick (`search_items` with Unicode-safe snippets), `Rename Note` (`rename_item`), and `Move Note to Folder...` (`move_item` with unpin confirmation when `pinned_at > 0` and in-memory open-tab revision updates without closing or renaming active RAM files).
+- **Extended headless `--bridge` protocol:** Added `create_item`, `rename_item`, `move_item`, `search_items` (reusing the store's case-insensitive substring and metadata filters with `exclude_history` gating), `list_filters`, and optional `limit` / `offset` pagination on `list_items`, while preserving `History` as strictly read-only and notifying running desktop windows via D-Bus `NotifyChanged`.
+
 ## 1.6.1 — 2026-11-24
 
 ### IDE Companion & Headless Bridge

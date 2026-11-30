@@ -250,9 +250,9 @@ alongside its checksum and provenance bundle. This extension connects **Antigrav
 3. Install the `.vsix` via **Extensions → `...` → Install from VSIX...**, or from a terminal:
 
    ```sh
-   antigravity-ide --install-extension gnome-clip-notes-ide-1.6.1.vsix  # Antigravity IDE
-   codium --install-extension gnome-clip-notes-ide-1.6.1.vsix   # VSCodium
-   code --install-extension gnome-clip-notes-ide-1.6.1.vsix     # VS Code
+   antigravity-ide --install-extension gnome-clip-notes-ide-1.7.0.vsix  # Antigravity IDE
+   codium --install-extension gnome-clip-notes-ide-1.7.0.vsix   # VSCodium
+   code --install-extension gnome-clip-notes-ide-1.7.0.vsix     # VS Code
    ```
 
 4. By default, `gnomeClipNotes.connectionMode` is `"local"` and

@@ -89,11 +89,11 @@ in **Settings → General** under **Rich text capture** (enabled by default).
 
 Since 1.6.0, **GnomeClipNotes** includes a headless JSONL bridge (`gnome-clip-notes --bridge`)
 and an optional **IDE companion extension** (`companion-ide/`, distributed as a `.vsix` for
-**Antigravity IDE**, **VSCodium**, and **VS Code**). Open notes from your **Notes & Folders**
-sidebar directly as local `.md` files in a private RAM session directory
-(`$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/`), edit across tabs or with IDE AI agents,
-save safely with revision conflict detection (`CONFLICT` opens a side-by-side Diff), and keep
-your running desktop Library and Shell overlay updated via D-Bus without locking updates.
+**Antigravity IDE**, **VSCodium**, and **VS Code**). Browse, create, search, rename, and move
+notes from your **Notes & Folders** sidebar locally or over SSH, edit them as local `.md` files
+in a private RAM session directory (`$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/`) with IDE
+AI agents, save safely with revision conflict detection (`CONFLICT` opens a side-by-side Diff),
+and keep your running desktop Library and Shell overlay updated via D-Bus without locking updates.
 
 ## Install
 
@@ -165,7 +165,8 @@ GnomeClipNotes `1.6.0` or newer) and install it via **Install from VSIX...** or 
 (`antigravity-ide` / `codium` / `code --install-extension ...`). See
 [companion-ide/README.md](companion-ide/README.md) and
 [IDE companion installation](docs/installation.md#ide-companion-extension-optional)
-for setup, `gnomeClipNotes.bridgePath`, and building from source.
+for setup, local and SSH connection settings (`gnomeClipNotes.connectionMode`, `bridgePath`,
+`sshHost`), and building from source.
 
 [Download releases](https://github.com/OleksiyM/GnomeClipNotes/releases) ·
 [Website](https://oleksiym.github.io/GnomeClipNotes/)
