@@ -270,4 +270,6 @@ alongside its checksum and provenance bundle. This extension connects **Antigrav
 The companion extension does not require bundling SQLite or D-Bus dependencies and
 does not hold `update.lock` between requests, so app updates remain safe while your
 IDE is open. See [companion-ide/README.md](../companion-ide/README.md) for commands
-and building the `.vsix` from source.
+and building the `.vsix` from source. For AI agents using the same `--bridge`
+protocol (Antigravity, Codex, Claude Code, OpenClaw), see
+[companion-skill/README.md](../companion-skill/README.md).

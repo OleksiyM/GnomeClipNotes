@@ -57,7 +57,7 @@ Details: [architecture](docs/architecture.md), [preview decisions](docs/preview.
 | Data/retention/sources/settings | `src/store.rs`, `src/classification.rs`, `src/model.rs`, `src/preferences.rs` | [Architecture](docs/architecture.md), [privacy](docs/privacy.md) |
 | Library/Native editor/selection | `src/ui.rs`, `src/library_{selection,actions,items}.rs`, `src/classification_{ui,filters,preferences}.rs`, `src/item_shortcuts.rs`, `src/date_picker.rs`, `src/style.css` | [Interface](docs/interface.md) |
 | Full editor/rendering | `src/editor_process.rs`, `src/bin/gnome-clip-notes-editor.rs`, `src/preview_{native,html,webkit}.rs` | [Preview](docs/preview.md) |
-| Headless bridge/IDE companion | `src/bridge.rs`, `companion-ide/src/`, `companion-ide/README.md` | [Architecture](docs/architecture.md), [interface](docs/interface.md) |
+| Headless bridge/companions | `src/bridge.rs`, `companion-ide/`, `companion-skill/` | [Architecture](docs/architecture.md), [interface](docs/interface.md) |
 | Export/cleanup | `src/export.rs`, `src/export_ui.rs`, revision triggers in `src/store.rs` | [Export](docs/export.md) |
 | Languages/update check | `src/i18n.rs`, `po/`, `scripts/translations.py`; `src/release_check.rs` | [Translations](docs/translations.md), [privacy](docs/privacy.md) |
 | Install/package/release/site | Standard `install.sh` / `uninstall.sh`; Guided `guided-install.sh`, `scripts/install-release.py`; `scripts/package-release.py`, `.github/workflows/`, `site/` | [Distribution](docs/distribution.md), [installation](docs/installation.md), [site](site/README.md) |

@@ -141,6 +141,13 @@ renaming, and moving notes) and install it via **Install from VSIX...** or CLI
 for setup, local and SSH connection settings (`gnomeClipNotes.connectionMode`, `bridgePath`,
 `sshHost`), and building from source.
 
+### AI agent skill (optional)
+
+To let AI agents (**Antigravity**, **Codex**, **Claude Code**, **OpenClaw**) search,
+read, create, edit, rename, and organize notes via `gnome-clip-notes --bridge`
+(locally or over SSH), see [companion-skill/README.md](companion-skill/README.md)
+for the portable `SKILL.md` package, setup, and customization instructions.
+
 [Download releases](https://github.com/OleksiyM/GnomeClipNotes/releases) ·
 [Website](https://oleksiym.github.io/GnomeClipNotes/)
 
