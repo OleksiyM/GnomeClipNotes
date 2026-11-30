@@ -98,14 +98,15 @@ executes short-lived transactions rather than holding an idle
 `update_lock::RuntimeLock` across the session. When a session D-Bus is
 available, `--bridge` subscribes to `Changed` signals to forward live
 invalidations and invokes `NotifyChanged` (with `NO_AUTO_START`) on
-`io.github.OleksiyM.GnomeClipNotes.Service` after `save_item` so a running
-daemon, Library window, and Shell overlay refresh without auto-starting the
-service.
+`io.github.OleksiyM.GnomeClipNotes.Service` after mutations (`save_item`,
+`create_item`, `rename_item`, `move_item`) so a running daemon, Library
+window, and Shell overlay refresh without auto-starting the service.
 
-The `companion-ide/` directory contains a separate TypeScript IDE extension
+The `companion-ide/` directory contains a separate TypeScript extension
 (compatible with VS Code, VSCodium, and Antigravity IDE) that spawns
-`gnome-clip-notes --bridge` without bundling SQLite, native C bindings, or
-D-Bus libraries. Opened notes are projected as standard `.md` files in a
-per-process RAM session directory under `$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/`
-(falling back to `/tmp/gnome-clip-notes-ide-<uid>/<pid>/`) with `0700` directory
-and `0600` file permissions.
+`gnome-clip-notes --bridge` locally or over SSH without bundling SQLite, native
+C bindings, or D-Bus libraries. Opened notes (and deferred new-note drafts) are
+projected as standard `.md` files in a per-process RAM session directory under
+`$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/` (falling back to
+`/tmp/gnome-clip-notes-ide-<uid>/<pid>/`) with `0700` directory and `0600` file
+permissions.

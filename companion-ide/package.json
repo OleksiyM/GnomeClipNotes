@@ -41,6 +41,18 @@
     },
     "commands": [
       {
+        "command": "gnomeClipNotes.newNote",
+        "title": "New Note",
+        "category": "GnomeClipNotes",
+        "icon": "$(add)"
+      },
+      {
+        "command": "gnomeClipNotes.searchNotes",
+        "title": "Search Notes",
+        "category": "GnomeClipNotes",
+        "icon": "$(search)"
+      },
+      {
         "command": "gnomeClipNotes.refresh",
         "title": "Refresh Notes",
         "category": "GnomeClipNotes",
@@ -52,6 +64,18 @@
         "category": "GnomeClipNotes"
       },
       {
+        "command": "gnomeClipNotes.renameNote",
+        "title": "Rename Note",
+        "category": "GnomeClipNotes",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "gnomeClipNotes.moveNote",
+        "title": "Move Note to Folder...",
+        "category": "GnomeClipNotes",
+        "icon": "$(folder)"
+      },
+      {
         "command": "gnomeClipNotes.clearCache",
         "title": "Clear Notes Cache",
         "category": "GnomeClipNotes",
@@ -61,14 +85,24 @@
     "menus": {
       "view/title": [
         {
-          "command": "gnomeClipNotes.refresh",
+          "command": "gnomeClipNotes.newNote",
           "when": "view == gnomeClipNotesFolders",
           "group": "navigation@1"
         },
         {
-          "command": "gnomeClipNotes.clearCache",
+          "command": "gnomeClipNotes.searchNotes",
           "when": "view == gnomeClipNotesFolders",
           "group": "navigation@2"
+        },
+        {
+          "command": "gnomeClipNotes.refresh",
+          "when": "view == gnomeClipNotesFolders",
+          "group": "navigation@3"
+        },
+        {
+          "command": "gnomeClipNotes.clearCache",
+          "when": "view == gnomeClipNotesFolders",
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [
@@ -76,16 +110,49 @@
           "command": "gnomeClipNotes.openNote",
           "when": "view == gnomeClipNotesFolders && viewItem == note",
           "group": "inline"
+        },
+        {
+          "command": "gnomeClipNotes.renameNote",
+          "when": "view == gnomeClipNotesFolders && viewItem == note",
+          "group": "1_modify@1"
+        },
+        {
+          "command": "gnomeClipNotes.moveNote",
+          "when": "view == gnomeClipNotesFolders && viewItem == note",
+          "group": "1_modify@2"
         }
       ]
     },
     "configuration": {
       "title": "GnomeClipNotes",
       "properties": {
+        "gnomeClipNotes.connectionMode": {
+          "type": "string",
+          "enum": [
+            "local",
+            "ssh"
+          ],
+          "enumDescriptions": [
+            "Connect to a local gnome-clip-notes binary.",
+            "Connect over SSH to a remote Linux host running GnomeClipNotes."
+          ],
+          "default": "local",
+          "description": "How to connect to the gnome-clip-notes --bridge process."
+        },
         "gnomeClipNotes.bridgePath": {
           "type": "string",
           "default": "gnome-clip-notes",
-          "description": "Path to the gnome-clip-notes binary (~ is expanded). When left at the default, checks PATH, ~/Applications/GnomeClipNotes/gnome-clip-notes, and ~/.local/bin/gnome-clip-notes."
+          "description": "Local path to the gnome-clip-notes binary (~ is expanded). Used in 'local' mode; when left at the default, checks PATH, ~/Applications/GnomeClipNotes/gnome-clip-notes, and ~/.local/bin/gnome-clip-notes."
+        },
+        "gnomeClipNotes.sshHost": {
+          "type": "string",
+          "default": "",
+          "description": "SSH target (e.g. 'user@linux-box' or an alias from ~/.ssh/config) used when connectionMode is 'ssh'."
+        },
+        "gnomeClipNotes.remoteBridgePath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to gnome-clip-notes on the remote Linux host when connectionMode is 'ssh' (~ is expanded). Leave empty to auto-detect PATH, ~/Applications/GnomeClipNotes/gnome-clip-notes, and ~/.local/bin/gnome-clip-notes."
         },
         "gnomeClipNotes.debounceMs": {
           "type": "number",

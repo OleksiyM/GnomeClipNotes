@@ -7,9 +7,12 @@ import './mockVscode';
 import {
   BridgeClient,
   DEFAULT_BRIDGE_BINARY,
+  buildRemoteBridgeCommand,
   defaultIsExecutableFile,
   expandLeadingTilde,
-  resolveBridgePath
+  quotePosixShellArg,
+  resolveBridgePath,
+  validateSshHost
 } from '../src/bridgeClient';
 import { BridgeError } from '../src/types';
 import { MockBridgeProcess, createMockSpawnFn } from './mockBridgeProcess';
@@ -330,5 +333,88 @@ describe('Bridge Binary Path Resolution', () => {
     await client.ping();
     assert.deepStrictEqual(spawnedCommands, [expectedAppPath, path.join(mockHome, 'custom-bin')]);
     client.dispose();
+  });
+
+  test('SSH mode builds safe ssh command, validates sshHost and remoteBridgePath', async () => {
+    assert.strictEqual(quotePosixShellArg("a'b"), "'a'\\''b'");
+    assert.strictEqual(validateSshHost(' user@linux-box '), 'user@linux-box');
+    assert.throws(() => validateSshHost('   '), /sshHost.*empty/);
+    assert.throws(() => validateSshHost('-oProxyCommand=evil'), /Invalid/);
+    assert.throws(() => validateSshHost('host with spaces'), /Invalid/);
+    assert.throws(() => buildRemoteBridgeCommand('/bad\npath'), /control characters/);
+    assert.throws(() => buildRemoteBridgeCommand('~'), /executable file/);
+
+    const defaultRemoteCmd = buildRemoteBridgeCommand('');
+    assert.ok(defaultRemoteCmd.includes('DBUS_SESSION_BUS_ADDRESS'));
+    assert.ok(defaultRemoteCmd.includes('exec gnome-clip-notes --bridge'));
+
+    const customRemoteCmd = buildRemoteBridgeCommand("~/my 'notes'/bin");
+    assert.ok(customRemoteCmd.includes('"$HOME"/\'my \'\\\'\'notes\'\\\'\'/bin\' --bridge'));
+
+    const calls: Array<{ cmd: string; args: string[] }> = [];
+    const sshClient = new BridgeClient({
+      connectionMode: 'ssh',
+      sshHost: 'user@10.0.0.5',
+      remoteBridgePath: '/opt/gcn/gnome-clip-notes',
+      spawnFn: (cmd, args) => {
+        calls.push({ cmd, args });
+        return createMockSpawnFn(new MockBridgeProcess())(cmd, args);
+      }
+    });
+
+    await sshClient.ping();
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].cmd, 'ssh');
+    assert.deepStrictEqual(calls[0].args.slice(0, 8), [
+      '-T',
+      '-o',
+      'BatchMode=yes',
+      '-o',
+      'ServerAliveInterval=30',
+      '-o',
+      'ServerAliveCountMax=3',
+      '--'
+    ]);
+    assert.strictEqual(calls[0].args[8], 'user@10.0.0.5');
+    assert.ok(calls[0].args[9].includes("exec '/opt/gcn/gnome-clip-notes' --bridge"));
+
+    sshClient.setConnectionConfig({ connectionMode: 'local', bridgePath: '/usr/bin/gcn' });
+    assert.strictEqual(sshClient.getConnectionMode(), 'local');
+    await sshClient.ping();
+    assert.strictEqual(calls[1].cmd, '/usr/bin/gcn');
+    assert.deepStrictEqual(calls[1].args, ['--bridge']);
+    sshClient.dispose();
+  });
+
+  test('createItem, renameItem, moveItem, searchItems, listFilters, and listItems paging work', async () => {
+    const mockProc = new MockBridgeProcess();
+    const client = new BridgeClient({
+      spawnFn: createMockSpawnFn(mockProc),
+      requestTimeoutMs: 1000
+    });
+    try {
+      const created = await client.createItem('New note body', 'Created Note');
+      assert.strictEqual(created.folder_id, 1);
+      assert.strictEqual(created.title, 'Created Note');
+
+      const paged = await client.listItems(1, { limit: 1, offset: 1 });
+      assert.strictEqual(paged.length, 1);
+      assert.strictEqual(paged[0].id, created.id);
+
+      const renamed = await client.renameItem(42, 'Renamed Title', mockProc.currentRevision);
+      assert.strictEqual(renamed.title, 'Renamed Title');
+
+      const moved = await client.moveItem(42, 2, renamed.revision);
+      assert.strictEqual(moved.folder_id, 2);
+
+      const hits = await client.searchItems({ query: 'new note' });
+      assert.strictEqual(hits.length, 1);
+      assert.strictEqual(hits[0].id, created.id);
+
+      const filters = await client.listFilters();
+      assert.deepStrictEqual(filters.sources, ['Firefox']);
+    } finally {
+      client.dispose();
+    }
   });
 });

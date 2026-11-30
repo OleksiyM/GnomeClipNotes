@@ -300,4 +300,73 @@ describe('ProjectionManager & RAM Projection', () => {
     assert.strictEqual(contentAfter, localDraft);
     assert.ok(mockState.warningMessages.some((m) => m.includes('unsaved local edits')));
   });
+
+  test('deferred New Note draft stays local until first non-empty save, then tracks edits', async () => {
+    let createdNotified = 0;
+    const draftManager = new ProjectionManager(bridgeClient, {
+      sessionRootDir: tempBaseDir,
+      pid: testPid + 1,
+      debounceMs: 30,
+      onNoteCreated: () => {
+        createdNotified += 1;
+      }
+    });
+    draftManager.activate();
+
+    try {
+      const doc = await draftManager.createDraftNote('My Deferred Draft');
+      const draftPath = doc.uri.fsPath;
+      assert.ok(fs.existsSync(draftPath));
+      assert.strictEqual(mockProc.createdNotes.length, 0);
+
+      // Empty/whitespace save must NOT create an empty note in DB
+      fs.writeFileSync(draftPath, '   \n  ', { encoding: 'utf-8', mode: 0o600 });
+      draftManager.handleFileChanged(draftPath);
+      await new Promise((r) => setTimeout(r, 70));
+      assert.strictEqual(mockProc.createdNotes.length, 0);
+
+      // First non-empty write triggers create_item once even if watcher + save fire together
+      fs.writeFileSync(draftPath, '# First real body', { encoding: 'utf-8', mode: 0o600 });
+      draftManager.handleFileChanged(draftPath);
+      draftManager.handleFileChanged(draftPath);
+      await new Promise((r) => setTimeout(r, 80));
+
+      assert.strictEqual(mockProc.createdNotes.length, 1);
+      assert.strictEqual(mockProc.createdNotes[0].title, 'My Deferred Draft');
+      assert.strictEqual(mockProc.createdNotes[0].content, '# First real body');
+      assert.strictEqual(createdNotified, 1);
+
+      const newId = mockProc.createdNotes[0].id;
+      assert.strictEqual(draftManager.getNoteIdForFilePath(draftPath), newId);
+      assert.ok(draftManager.getTrackedNote(newId));
+    } finally {
+      draftManager.deactivate();
+    }
+  });
+
+  test('applyMetadataUpdate syncs revision after rename/move so subsequent save avoids CONFLICT', async () => {
+    await manager.openNote(42);
+    const tracked = manager.getTrackedNote(42)!;
+
+    const renamed = await bridgeClient.renameItem(42, 'Updated Title', tracked.revision);
+    manager.applyMetadataUpdate(42, {
+      title: renamed.title,
+      folderId: renamed.folder_id,
+      revision: renamed.revision,
+      updatedAt: renamed.updated_at
+    });
+
+    const moved = await bridgeClient.moveItem(42, 2, renamed.revision);
+    manager.applyMetadataUpdate(42, {
+      folderId: moved.folder_id,
+      revision: moved.revision,
+      updatedAt: moved.updated_at
+    });
+
+    fs.writeFileSync(tracked.filePath, '# Edited after move', { encoding: 'utf-8', mode: 0o600 });
+    const saved = await manager.saveTrackedNote(42);
+    assert.strictEqual(saved, true);
+    assert.strictEqual(mockState.warningMessages.length, 0);
+    assert.strictEqual(mockProc.currentContent, '# Edited after move');
+  });
 });

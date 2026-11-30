@@ -8,12 +8,18 @@ import {
   BridgeMessage,
   BridgeResponse,
   BridgeError,
+  ConnectionMode,
   PingResult,
   Folder,
   ItemSummary,
   ItemDetail,
   ItemDetails,
-  SaveItemResult
+  SaveItemResult,
+  RenameItemResult,
+  MoveItemResult,
+  SearchItemsParams,
+  SearchItemResult,
+  FiltersResult
 } from './types';
 
 export const DEFAULT_BRIDGE_BINARY = 'gnome-clip-notes';
@@ -91,11 +97,88 @@ export function resolveBridgePath(rawPath?: string, deps: BridgePathResolveDeps 
   return DEFAULT_BRIDGE_BINARY;
 }
 
+/**
+ * Escapes an argument for POSIX `sh` using single quotes.
+ */
+export function quotePosixShellArg(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * Validates and builds the remote POSIX shell script passed to `ssh`.
+ */
+export function buildRemoteBridgeCommand(remoteBridgePath?: string): string {
+  const raw = (remoteBridgePath ?? '').trim();
+  if (/[\0\r\n]/.test(raw)) {
+    throw new BridgeError({
+      code: 'CONFIG_ERROR',
+      message: "Invalid 'gnomeClipNotes.remoteBridgePath': control characters are not allowed."
+    });
+  }
+
+  const dbusSetup =
+    'if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && [ -S "/run/user/$(id -u)/bus" ]; then ' +
+    'export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"; ' +
+    'fi';
+
+  if (raw === '' || raw === DEFAULT_BRIDGE_BINARY) {
+    return (
+      `${dbusSetup}; ` +
+      'if command -v gnome-clip-notes >/dev/null 2>&1; then exec gnome-clip-notes --bridge; ' +
+      'elif [ -x "$HOME/Applications/GnomeClipNotes/gnome-clip-notes" ]; then exec "$HOME/Applications/GnomeClipNotes/gnome-clip-notes" --bridge; ' +
+      'elif [ -x "$HOME/.local/bin/gnome-clip-notes" ]; then exec "$HOME/.local/bin/gnome-clip-notes" --bridge; ' +
+      'else echo "gnome-clip-notes not found on remote host" >&2; exit 127; fi'
+    );
+  }
+
+  if (raw === '~') {
+    throw new BridgeError({
+      code: 'CONFIG_ERROR',
+      message: "Invalid 'gnomeClipNotes.remoteBridgePath': path must point to an executable file."
+    });
+  }
+
+  const remoteExec = raw.startsWith('~/')
+    ? `"$HOME"/${quotePosixShellArg(raw.slice(2))}`
+    : quotePosixShellArg(raw);
+  return `${dbusSetup}; exec ${remoteExec} --bridge`;
+}
+
+/**
+ * Validates `sshHost` against option injection and empty configuration.
+ */
+export function validateSshHost(sshHost?: string): string {
+  const trimmed = (sshHost ?? '').trim();
+  if (!trimmed) {
+    throw new BridgeError({
+      code: 'CONFIG_ERROR',
+      message: "SSH mode is enabled, but 'gnomeClipNotes.sshHost' is empty."
+    });
+  }
+  if (trimmed.startsWith('-') || /[\s\0]/.test(trimmed)) {
+    throw new BridgeError({
+      code: 'CONFIG_ERROR',
+      message: `Invalid 'gnomeClipNotes.sshHost' value '${trimmed}'.`
+    });
+  }
+  return trimmed;
+}
+
 export interface BridgeClientOptions {
+  connectionMode?: ConnectionMode;
   bridgePath?: string;
+  sshHost?: string;
+  remoteBridgePath?: string;
   spawnFn?: (command: string, args: string[]) => ChildProcess;
   requestTimeoutMs?: number;
   pathResolveDeps?: BridgePathResolveDeps;
+}
+
+export interface BridgeConnectionConfig {
+  connectionMode?: ConnectionMode;
+  bridgePath?: string;
+  sshHost?: string;
+  remoteBridgePath?: string;
 }
 
 interface PendingRequest {
@@ -105,7 +188,10 @@ interface PendingRequest {
 }
 
 export class BridgeClient extends EventEmitter {
+  private connectionMode: ConnectionMode;
   private configuredBridgePath: string;
+  private sshHost: string;
+  private remoteBridgePath: string;
   private spawnFn: (command: string, args: string[]) => ChildProcess;
   private requestTimeoutMs: number;
   private pathResolveDeps?: BridgePathResolveDeps;
@@ -117,21 +203,78 @@ export class BridgeClient extends EventEmitter {
 
   constructor(options: BridgeClientOptions = {}) {
     super();
+    this.connectionMode = options.connectionMode === 'ssh' ? 'ssh' : 'local';
     this.configuredBridgePath = options.bridgePath ?? DEFAULT_BRIDGE_BINARY;
+    this.sshHost = options.sshHost ?? '';
+    this.remoteBridgePath = options.remoteBridgePath ?? '';
     this.spawnFn = options.spawnFn || ((cmd, args) => spawn(cmd, args, { stdio: ['pipe', 'pipe', 'inherit'] }));
     this.requestTimeoutMs = options.requestTimeoutMs || 10000;
     this.pathResolveDeps = options.pathResolveDeps;
   }
 
   public setBridgePath(newPath: string): void {
-    if (this.configuredBridgePath !== newPath) {
-      this.configuredBridgePath = newPath;
+    this.setConnectionConfig({ bridgePath: newPath });
+  }
+
+  public setConnectionConfig(config: BridgeConnectionConfig): void {
+    const nextMode: ConnectionMode =
+      config.connectionMode !== undefined
+        ? config.connectionMode === 'ssh'
+          ? 'ssh'
+          : 'local'
+        : this.connectionMode;
+    const nextBridgePath = config.bridgePath ?? this.configuredBridgePath;
+    const nextSshHost = config.sshHost ?? this.sshHost;
+    const nextRemoteBridgePath = config.remoteBridgePath ?? this.remoteBridgePath;
+
+    const changed =
+      nextMode !== this.connectionMode ||
+      nextBridgePath !== this.configuredBridgePath ||
+      nextSshHost !== this.sshHost ||
+      nextRemoteBridgePath !== this.remoteBridgePath;
+
+    if (changed) {
+      this.connectionMode = nextMode;
+      this.configuredBridgePath = nextBridgePath;
+      this.sshHost = nextSshHost;
+      this.remoteBridgePath = nextRemoteBridgePath;
       this.restart();
     }
   }
 
+  public getConnectionMode(): ConnectionMode {
+    return this.connectionMode;
+  }
+
   public getBridgePath(): string {
     return resolveBridgePath(this.configuredBridgePath, this.pathResolveDeps);
+  }
+
+  public buildSpawnSpec(): { command: string; args: string[] } {
+    if (this.connectionMode === 'ssh') {
+      const host = validateSshHost(this.sshHost);
+      const remoteCmd = buildRemoteBridgeCommand(this.remoteBridgePath);
+      return {
+        command: 'ssh',
+        args: [
+          '-T',
+          '-o',
+          'BatchMode=yes',
+          '-o',
+          'ServerAliveInterval=30',
+          '-o',
+          'ServerAliveCountMax=3',
+          '--',
+          host,
+          remoteCmd
+        ]
+      };
+    }
+
+    return {
+      command: this.getBridgePath(),
+      args: ['--bridge']
+    };
   }
 
   private ensureProcess(): ChildProcess {
@@ -142,8 +285,8 @@ export class BridgeClient extends EventEmitter {
       return this.process;
     }
 
-    const resolvedBridgePath = this.getBridgePath();
-    const child = this.spawnFn(resolvedBridgePath, ['--bridge']);
+    const spec = this.buildSpawnSpec();
+    const child = this.spawnFn(spec.command, spec.args);
     this.process = child;
     this.stdoutBuffer = '';
 
@@ -154,7 +297,7 @@ export class BridgeClient extends EventEmitter {
     child.on('error', (err: Error) => {
       this.handleProcessFailure(new BridgeError({
         code: 'SPAWN_ERROR',
-        message: `Failed to spawn bridge '${resolvedBridgePath}': ${err.message}`
+        message: `Failed to spawn bridge '${spec.command}': ${err.message}`
       }));
     });
 
@@ -268,8 +411,18 @@ export class BridgeClient extends EventEmitter {
     return res.folders;
   }
 
-  public async listItems(folderId: number): Promise<ItemSummary[]> {
-    const res = await this.sendRequest<{ items: ItemSummary[] }>('list_items', { folder_id: folderId });
+  public async listItems(
+    folderId: number,
+    options?: { limit?: number; offset?: number }
+  ): Promise<ItemSummary[]> {
+    const params: Record<string, any> = { folder_id: folderId };
+    if (options?.limit !== undefined) {
+      params.limit = options.limit;
+    }
+    if (options?.offset !== undefined) {
+      params.offset = options.offset;
+    }
+    const res = await this.sendRequest<{ items: ItemSummary[] }>('list_items', params);
     return res.items;
   }
 
@@ -296,6 +449,47 @@ export class BridgeClient extends EventEmitter {
       params.title = title;
     }
     return this.sendRequest<SaveItemResult>('save_item', params);
+  }
+
+  public async createItem(content: string, title?: string): Promise<ItemDetail> {
+    const params: Record<string, any> = { content };
+    if (title !== undefined) {
+      params.title = title;
+    }
+    return this.sendRequest<ItemDetail>('create_item', params);
+  }
+
+  public async renameItem(
+    id: number,
+    title: string,
+    expectedRevision?: string
+  ): Promise<RenameItemResult> {
+    const params: Record<string, any> = { id, title };
+    if (expectedRevision !== undefined) {
+      params.expected_revision = expectedRevision;
+    }
+    return this.sendRequest<RenameItemResult>('rename_item', params);
+  }
+
+  public async moveItem(
+    id: number,
+    folderId: number,
+    expectedRevision?: string
+  ): Promise<MoveItemResult> {
+    const params: Record<string, any> = { id, folder_id: folderId };
+    if (expectedRevision !== undefined) {
+      params.expected_revision = expectedRevision;
+    }
+    return this.sendRequest<MoveItemResult>('move_item', params);
+  }
+
+  public async searchItems(params: SearchItemsParams = {}): Promise<SearchItemResult[]> {
+    const res = await this.sendRequest<{ items: SearchItemResult[] }>('search_items', params);
+    return res.items;
+  }
+
+  public async listFilters(): Promise<FiltersResult> {
+    return this.sendRequest<FiltersResult>('list_filters', {});
   }
 
   public restart(): void {

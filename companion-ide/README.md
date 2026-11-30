@@ -5,6 +5,8 @@ A lightweight, local-first companion IDE extension for **GnomeClipNotes** (compa
 ## Features
 
 - **Folder & Note Browsing**: Sidebar view container (`Notes & Folders`) showing all GnomeClipNotes collections and items, with pin indicators and lazy hover tooltips displaying item metadata, categories, and comments.
+- **Create, Search, Rename & Move**: Create new notes as deferred local RAM drafts (persisted to `Notes` only on the first non-empty save), run live text searches across notes (`Search Notes`), rename notes, and move notes between folders (with unpin confirmation for pinned notes).
+- **Local or Built-in SSH Transport**: Run locally against `gnome-clip-notes --bridge` or set `gnomeClipNotes.connectionMode` to `"ssh"` with `gnomeClipNotes.sshHost` to connect from another machine (such as macOS) without manual wrapper scripts.
 - **RAM Projection (`file://` `.md`)**: Opens notes as ordinary local Markdown files in high-speed RAM session directories (`$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/` or fallback `/tmp/gnome-clip-notes-ide-<uid>/<pid>/`) with strict permissions (`0700` directories, `0600` files).
 - **First-Class AI Agent & Tooling Support**: Because notes are projected onto the filesystem as standard `.md` files, external CLI tools (`ripgrep`), IDE spellcheckers, Markdown previews, and IDE AI agents have full direct read and write access.
 - **Dual Save Triggers & Echo-Loop Prevention**: Monitors both editor buffer saves (`onDidSaveTextDocument`) and direct disk filesystem writes (`createFileSystemWatcher`), with per-file debouncing (default 250ms) and self-write content-hash tracking to suppress echo loops.
@@ -73,13 +75,20 @@ Then install the generated `.vsix` file using the GUI or CLI steps above.
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `gnomeClipNotes.bridgePath` | `string` | `"gnome-clip-notes"` | Path to the `gnome-clip-notes` binary (trims whitespace, expands `~/`; default checks `PATH`, `~/Applications/GnomeClipNotes/gnome-clip-notes`, and `~/.local/bin/gnome-clip-notes`). |
+| `gnomeClipNotes.connectionMode` | `"local" \| "ssh"` | `"local"` | Connect to a local `gnome-clip-notes` binary or over SSH to a remote Linux host. |
+| `gnomeClipNotes.bridgePath` | `string` | `"gnome-clip-notes"` | Local path to the `gnome-clip-notes` binary (trims whitespace, expands `~/`; default checks `PATH`, `~/Applications/GnomeClipNotes/gnome-clip-notes`, and `~/.local/bin/gnome-clip-notes`). |
+| `gnomeClipNotes.sshHost` | `string` | `""` | SSH target (`user@host` or `~/.ssh/config` alias) used when `connectionMode` is `"ssh"`. |
+| `gnomeClipNotes.remoteBridgePath` | `string` | `""` | Optional path to `gnome-clip-notes` on the remote Linux host when `connectionMode` is `"ssh"` (auto-detects `PATH`, `~/Applications/GnomeClipNotes/gnome-clip-notes`, and `~/.local/bin/gnome-clip-notes` when empty). |
 | `gnomeClipNotes.debounceMs` | `number` | `250` | Debounce delay in milliseconds before sending edits to the bridge. |
 
 ## Commands
 
+- `GnomeClipNotes: New Note` (`gnomeClipNotes.newNote`)
+- `GnomeClipNotes: Search Notes` (`gnomeClipNotes.searchNotes`)
 - `GnomeClipNotes: Refresh Notes` (`gnomeClipNotes.refresh`)
 - `GnomeClipNotes: Open Note` (`gnomeClipNotes.openNote`)
+- `GnomeClipNotes: Rename Note` (`gnomeClipNotes.renameNote`)
+- `GnomeClipNotes: Move Note to Folder...` (`gnomeClipNotes.moveNote`)
 - `GnomeClipNotes: Clear Notes Cache` (`gnomeClipNotes.clearCache`)
 
 ## Development

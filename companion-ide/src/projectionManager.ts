@@ -4,12 +4,20 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import * as vscode from 'vscode';
 import { BridgeClient } from './bridgeClient';
-import { BridgeError, TrackedNote } from './types';
+import { BridgeError, ItemDetail, TrackedNote } from './types';
 
 export interface ProjectionManagerOptions {
   sessionRootDir?: string;
   pid?: number;
   debounceMs?: number;
+  onNoteCreated?: (item: ItemDetail) => void;
+}
+
+interface DraftNote {
+  draftKey: string;
+  title: string;
+  filePath: string;
+  creating: boolean;
 }
 
 export class ConflictContentProvider implements vscode.TextDocumentContentProvider {
@@ -41,6 +49,10 @@ export class ProjectionManager {
   private trackedNotes: Map<number, TrackedNote> = new Map();
   private filePathToId: Map<string, number> = new Map();
   private debounceTimers: Map<number, NodeJS.Timeout> = new Map();
+  private draftByPath: Map<string, DraftNote> = new Map();
+  private draftDebounceTimers: Map<string, NodeJS.Timeout> = new Map();
+  private nextDraftSeq: number = 1;
+  private onNoteCreated?: (item: ItemDetail) => void;
   private selfWriteHashes: Map<string, { hash: string; timestamp: number }> = new Map();
   private fileWatcher: vscode.FileSystemWatcher | null = null;
   private disposables: vscode.Disposable[] = [];
@@ -50,6 +62,7 @@ export class ProjectionManager {
     this.bridgeClient = bridgeClient;
     this.pid = options.pid ?? process.pid;
     this.debounceMs = options.debounceMs ?? 250;
+    this.onNoteCreated = options.onNoteCreated;
     this.conflictProvider = new ConflictContentProvider();
 
     if (options.sessionRootDir) {
@@ -82,6 +95,62 @@ export class ProjectionManager {
 
   public setDebounceMs(ms: number): void {
     this.debounceMs = ms;
+  }
+
+  public getNoteIdForFilePath(filePath: string): number | undefined {
+    return this.filePathToId.get(filePath);
+  }
+
+  /**
+   * Synchronize tracked note metadata after a rename or move operation without closing/renaming the open RAM file.
+   */
+  public applyMetadataUpdate(
+    id: number,
+    update: { title?: string; folderId?: number; revision: string; updatedAt: number }
+  ): void {
+    const tracked = this.trackedNotes.get(id);
+    if (!tracked) {
+      return;
+    }
+    if (update.title !== undefined) {
+      tracked.title = update.title;
+    }
+    if (update.folderId !== undefined) {
+      tracked.folderId = update.folderId;
+    }
+    tracked.revision = update.revision;
+    tracked.lastSyncedAt = update.updatedAt * 1000;
+  }
+
+  /**
+   * Create a local RAM draft file that is only persisted to GnomeClipNotes on first non-empty save.
+   */
+  public async createDraftNote(title: string = ''): Promise<vscode.TextDocument> {
+    this.ensureDirectories();
+    const trimmedTitle = title.trim();
+    const seq = this.nextDraftSeq++;
+    const slug = this.sanitizeSlug(trimmedTitle || 'untitled');
+    const filePath = path.join(this.sessionDir, `draft_${seq}_${slug}.md`);
+
+    const emptyHash = this.computeHash('');
+    this.recordSelfWrite(filePath, emptyHash);
+    fs.writeFileSync(filePath, '', { encoding: 'utf-8', mode: 0o600 });
+    try {
+      fs.chmodSync(filePath, 0o600);
+    } catch {
+      // Best effort chmod
+    }
+
+    this.draftByPath.set(filePath, {
+      draftKey: `draft_${seq}`,
+      title: trimmedTitle,
+      filePath,
+      creating: false
+    });
+
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
+    await vscode.window.showTextDocument(doc, { preview: false });
+    return doc;
   }
 
   /**
@@ -342,6 +411,19 @@ export class ProjectionManager {
       return;
     }
 
+    if (this.draftByPath.has(filePath)) {
+      const existingTimer = this.draftDebounceTimers.get(filePath);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+      }
+      const timer = setTimeout(async () => {
+        this.draftDebounceTimers.delete(filePath);
+        await this.saveDraftNote(filePath);
+      }, this.debounceMs);
+      this.draftDebounceTimers.set(filePath, timer);
+      return;
+    }
+
     let itemId = this.filePathToId.get(filePath);
     if (itemId === undefined) {
       // Attempt to extract from filename: <id>_<slug>.md
@@ -368,6 +450,80 @@ export class ProjectionManager {
     }, this.debounceMs);
 
     this.debounceTimers.set(id, timer);
+  }
+
+  /**
+   * Persist a deferred RAM draft note on first non-empty save.
+   */
+  public async saveDraftNote(filePath: string): Promise<boolean> {
+    const draft = this.draftByPath.get(filePath);
+    if (!draft || draft.creating || !fs.existsSync(filePath)) {
+      return false;
+    }
+
+    let content: string;
+    try {
+      content = fs.readFileSync(filePath, 'utf-8');
+    } catch (err) {
+      console.error(`Failed to read draft file ${filePath}:`, err);
+      return false;
+    }
+
+    const currentHash = this.computeHash(content);
+    if (this.isSelfWrite(filePath, currentHash) || !content.trim()) {
+      return false;
+    }
+
+    draft.creating = true;
+    try {
+      const created = await this.bridgeClient.createItem(content, draft.title);
+      this.draftByPath.delete(filePath);
+
+      const tracked: TrackedNote = {
+        id: created.id,
+        folderId: created.folder_id,
+        title: created.title,
+        revision: created.revision,
+        filePath,
+        lastSyncedHash: currentHash,
+        lastSyncedAt: created.updated_at * 1000
+      };
+      this.trackedNotes.set(created.id, tracked);
+      this.filePathToId.set(filePath, created.id);
+      this.onNoteCreated?.(created);
+
+      // If more edits landed on disk while create_item was in flight, sync them now.
+      try {
+        const latestContent = fs.readFileSync(filePath, 'utf-8');
+        if (this.computeHash(latestContent) !== currentHash) {
+          await this.saveTrackedNote(created.id);
+        }
+      } catch {
+        // Ignore post-create re-read errors
+      }
+      return true;
+    } catch (err: any) {
+      draft.creating = false;
+      if (err instanceof BridgeError) {
+        if (err.code === 'CONTENT_TOO_LARGE') {
+          const actual = err.details?.actual_bytes ?? Buffer.byteLength(content, 'utf-8');
+          vscode.window.showErrorMessage(
+            `Cannot create note: Content size (${actual} bytes) exceeds 1 MiB limit. The local draft file has been kept intact.`
+          );
+          return false;
+        }
+        if (err.code === 'INVALID_CONTENT') {
+          vscode.window.showErrorMessage(
+            'Cannot create note: Content cannot be empty or contain null characters. The local draft file has been kept intact.'
+          );
+          return false;
+        }
+      }
+      vscode.window.showErrorMessage(
+        `Failed to create note: ${err.message || String(err)}`
+      );
+      return false;
+    }
   }
 
   /**
@@ -556,6 +712,10 @@ export class ProjectionManager {
       clearTimeout(timer);
     }
     this.debounceTimers.clear();
+    for (const timer of this.draftDebounceTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.draftDebounceTimers.clear();
 
     if (fs.existsSync(this.sessionDir)) {
       try {
@@ -570,6 +730,7 @@ export class ProjectionManager {
 
     this.trackedNotes.clear();
     this.filePathToId.clear();
+    this.draftByPath.clear();
     this.selfWriteHashes.clear();
   }
 
@@ -581,6 +742,10 @@ export class ProjectionManager {
       clearTimeout(timer);
     }
     this.debounceTimers.clear();
+    for (const timer of this.draftDebounceTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.draftDebounceTimers.clear();
 
     if (fs.existsSync(this.sessionDir)) {
       try {
@@ -592,6 +757,7 @@ export class ProjectionManager {
 
     this.trackedNotes.clear();
     this.filePathToId.clear();
+    this.draftByPath.clear();
     this.selfWriteHashes.clear();
 
     for (const d of this.disposables) {

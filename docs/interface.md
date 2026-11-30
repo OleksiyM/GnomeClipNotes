@@ -216,18 +216,19 @@ changed to reserve either combination.
 
 - **CLI & D-Bus:** `gnome-clip-notes --bridge` reads JSONL requests from stdin
   and writes JSONL responses and events to stdout. After a successful
-  `save_item`, the bridge calls the `NotifyChanged` D-Bus method on
-  `io.github.OleksiyM.GnomeClipNotes.Service` (if a session bus is available,
-  without auto-starting the service) so the daemon emits `Changed`; incoming
-  `Changed` signals are forwarded to stdout as `{"type":"event","event":"changed","timestamp":...}`.
+  `save_item`, `create_item`, `rename_item`, or `move_item`, the bridge calls
+  the `NotifyChanged` D-Bus method on `io.github.OleksiyM.GnomeClipNotes.Service`
+  (if a session bus is available, without auto-starting the service) so the daemon
+  emits `Changed`; incoming `Changed` signals are forwarded to stdout as
+  `{"type":"event","event":"changed","timestamp":...}`.
 - **JSONL methods:**
   - `ping`: returns `version` and `max_content` (`1048576` bytes).
   - `list_folders`: returns non-History collections (`include_history` optional,
     defaults to `false`) with `id`, `name`, `item_count`, and `position`.
   - `list_items`: returns item summaries (`id`, `folder_id`, `title`,
-    `updated_at`, `created_at`, `pinned_at`, `revision`) for `folder_id`,
-    preserving folder pinning and chronological order (`pinned_at` is `0` when
-    unpinned or in History).
+    `updated_at`, `created_at`, `pinned_at`, `revision`) for `folder_id` with
+    optional `limit` and `offset` pagination, preserving folder pinning and
+    chronological order (`pinned_at` is `0` when unpinned or in History).
   - `read_item`: returns full item details including `content`, `pinned_at`,
     and `revision`.
   - `read_item_details`: returns lightweight metadata (`folder_name`, `kind`,
@@ -238,15 +239,42 @@ changed to reserve either combination.
   - `save_item`: validates `id`, `content`, `expected_revision`, and optional
     `title`; returns updated `id`, `revision`, and `updated_at`. Editing History
     (`group_id == 0`) is rejected with `FORBIDDEN`.
+  - `create_item`: validates `content` and optional `title`; creates a new manual
+    note in `Notes` (`folder_id = 1`) and returns the created `BridgeItem`.
+  - `rename_item`: validates `id`, `title`, and optional `expected_revision`;
+    updates the note title (History rejected with `FORBIDDEN`) and returns
+    `id`, `folder_id`, `title`, `revision`, and `updated_at`.
+  - `move_item`: validates `id`, destination `folder_id` (`>= 1`, moving to or
+    from `History` rejected with `FORBIDDEN`), and optional `expected_revision`;
+    resets `pinned_at` when changing folders and returns `id`, `folder_id`,
+    `pinned_at`, `revision`, and `updated_at`.
+  - `search_items`: queries items using the store's case-insensitive substring
+    and metadata filters (`query`, `folder_id`, `include_history` defaulting to
+    `false`, `kind`, `source`, `since`, `until`, `category_id`, `subcategory_id`,
+    `comment`, `pinned`, `limit`, `offset`), returning summaries with compact
+    `snippet` previews and `folder_name` while gating annotation fields on
+    `classification_enabled` and `comments_enabled`.
+  - `list_filters`: returns distinct `sources` plus `classification_enabled`,
+    `comments_enabled`, and `categories` (empty when classification is off).
 - **Error codes:** `INVALID_REQUEST`, `NOT_FOUND`, `CONFLICT` (includes
   `current_revision`, `title`, `content`, and `updated_at`), `CONTENT_TOO_LARGE`
-  (above 1 MiB), `INVALID_CONTENT` (whitespace-only or NUL bytes), `FORBIDDEN`,
-  and `INTERNAL_ERROR`.
+  (above 1 MiB), `INVALID_CONTENT` (whitespace-only, NUL bytes, or oversized
+  title), `FORBIDDEN`, and `INTERNAL_ERROR`.
 - **IDE workflow (`companion-ide/`):**
+  - Connects either locally (`gnomeClipNotes.connectionMode = "local"`) or over
+    SSH (`"ssh"` with `gnomeClipNotes.sshHost` and optional
+    `gnomeClipNotes.remoteBridgePath`, auto-configuring `DBUS_SESSION_BUS_ADDRESS`
+    on the Linux host).
   - The `Notes & Folders` sidebar tree displays collections and notes from the
     bridge (marking pinned notes with a pin icon), resolves lazy hover
     tooltips (`resolveTreeItem`) with item metadata, categories, and comments,
     and refreshes on `changed` events or `GnomeClipNotes: Refresh Notes`.
+  - Header actions provide `New Note` (opens a local RAM draft `draft_<seq>_<slug>.md`
+    that persists via `create_item` only on its first non-empty save) and live
+    `Search Notes` (`QuickPick` backed by `search_items`); note context actions
+    provide `Rename Note` and `Move Note to Folder...` (prompting confirmation
+    before unpinning when `pinned_at > 0`), updating open-tab revisions in memory
+    without closing or renaming active RAM files.
   - Opening a note projects it to `$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/`
     and monitors both editor saves (`onDidSaveTextDocument`) and direct disk
     writes (`FileSystemWatcher`, debounced by `gnomeClipNotes.debounceMs`) with

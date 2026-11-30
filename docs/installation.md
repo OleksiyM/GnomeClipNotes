@@ -255,10 +255,15 @@ alongside its checksum and provenance bundle. This extension connects **Antigrav
    code --install-extension gnome-clip-notes-ide-1.6.1.vsix     # VS Code
    ```
 
-4. By default, `gnomeClipNotes.bridgePath` (`"gnome-clip-notes"`) checks `PATH`
-   first and falls back to `~/Applications/GnomeClipNotes/gnome-clip-notes` and
+4. By default, `gnomeClipNotes.connectionMode` is `"local"` and
+   `gnomeClipNotes.bridgePath` (`"gnome-clip-notes"`) checks `PATH` first and
+   falls back to `~/Applications/GnomeClipNotes/gnome-clip-notes` and
    `~/.local/bin/gnome-clip-notes`. If your binary is in another location, set
    **`gnomeClipNotes.bridgePath`** in the IDE settings (`~/` is expanded).
+   To edit notes from another machine (such as macOS) over SSH without a
+   wrapper script, set **`gnomeClipNotes.connectionMode`** to `"ssh"` and
+   configure **`gnomeClipNotes.sshHost`** (plus optional
+   **`gnomeClipNotes.remoteBridgePath`**).
 
 The companion extension does not require bundling SQLite or D-Bus dependencies and
 does not hold `update.lock` between requests, so app updates remain safe while your

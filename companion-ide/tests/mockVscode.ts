@@ -106,11 +106,33 @@ export interface MockTextDocument {
   getText: () => string;
 }
 
+export interface MockQuickPick {
+  items: any[];
+  selectedItems: any[];
+  value: string;
+  placeholder: string;
+  busy: boolean;
+  matchOnDescription: boolean;
+  matchOnDetail: boolean;
+  onDidChangeValue: (cb: (val: string) => any) => { dispose: () => void };
+  onDidAccept: (cb: () => any) => { dispose: () => void };
+  onDidHide: (cb: () => any) => { dispose: () => void };
+  show: () => void;
+  hide: () => void;
+  dispose: () => void;
+  fireValue: (val: string) => void;
+  fireAccept: () => void;
+}
+
 export interface MockVscodeState {
   infoMessages: string[];
   warningMessages: string[];
   warningResponses: Map<string, string>;
   errorMessages: string[];
+  inputBoxQueue: Array<string | undefined>;
+  quickPickSelector?: (items: any[]) => any;
+  activeQuickPicks: MockQuickPick[];
+  activeTextEditor?: { document: MockTextDocument };
   executedCommands: Array<{ command: string; args: any[] }>;
   registeredCommands: Map<string, Function>;
   textDocuments: MockTextDocument[];
@@ -126,6 +148,10 @@ export const mockState: MockVscodeState = {
   warningMessages: [],
   warningResponses: new Map(),
   errorMessages: [],
+  inputBoxQueue: [],
+  quickPickSelector: undefined,
+  activeQuickPicks: [],
+  activeTextEditor: undefined,
   executedCommands: [],
   registeredCommands: new Map(),
   textDocuments: [],
@@ -133,7 +159,10 @@ export const mockState: MockVscodeState = {
   docSaveListeners: [],
   contentProviders: new Map(),
   configs: new Map<string, any>([
+    ['gnomeClipNotes.connectionMode', 'local'],
     ['gnomeClipNotes.bridgePath', 'gnome-clip-notes'],
+    ['gnomeClipNotes.sshHost', ''],
+    ['gnomeClipNotes.remoteBridgePath', ''],
     ['gnomeClipNotes.debounceMs', 50]
   ]),
   reset() {
@@ -141,6 +170,10 @@ export const mockState: MockVscodeState = {
     this.warningMessages = [];
     this.warningResponses.clear();
     this.errorMessages = [];
+    this.inputBoxQueue = [];
+    this.quickPickSelector = undefined;
+    this.activeQuickPicks = [];
+    this.activeTextEditor = undefined;
     this.executedCommands = [];
     this.registeredCommands.clear();
     this.textDocuments = [];
@@ -148,7 +181,10 @@ export const mockState: MockVscodeState = {
     this.docSaveListeners = [];
     this.contentProviders.clear();
     this.configs = new Map<string, any>([
+      ['gnomeClipNotes.connectionMode', 'local'],
       ['gnomeClipNotes.bridgePath', 'gnome-clip-notes'],
+      ['gnomeClipNotes.sshHost', ''],
+      ['gnomeClipNotes.remoteBridgePath', ''],
       ['gnomeClipNotes.debounceMs', 50]
     ]);
   }
@@ -217,7 +253,13 @@ export const mockVscode = {
     onDidChangeConfiguration: (_cb: any) => ({ dispose: () => {} })
   },
   window: {
-    showTextDocument: async (doc: any, _options?: any) => doc,
+    get activeTextEditor() {
+      return mockState.activeTextEditor;
+    },
+    showTextDocument: async (doc: any, _options?: any) => {
+      mockState.activeTextEditor = { document: doc };
+      return doc;
+    },
     showInformationMessage: async (msg: string, ..._items: string[]) => {
       mockState.infoMessages.push(msg);
       return undefined;
@@ -235,6 +277,40 @@ export const mockVscode = {
       mockState.errorMessages.push(msg);
       return undefined;
     },
+    showInputBox: async (_options?: any) => {
+      return mockState.inputBoxQueue.length > 0 ? mockState.inputBoxQueue.shift() : '';
+    },
+    createQuickPick: () => {
+      const valueEmitter = new MockEventEmitter<string>();
+      const acceptEmitter = new MockEventEmitter<void>();
+      const hideEmitter = new MockEventEmitter<void>();
+      const qp: MockQuickPick = {
+        items: [],
+        selectedItems: [],
+        value: '',
+        placeholder: '',
+        busy: false,
+        matchOnDescription: false,
+        matchOnDetail: false,
+        onDidChangeValue: valueEmitter.event,
+        onDidAccept: acceptEmitter.event,
+        onDidHide: hideEmitter.event,
+        show: () => {},
+        hide: () => {
+          hideEmitter.fire();
+        },
+        dispose: () => {},
+        fireValue: (val: string) => {
+          qp.value = val;
+          valueEmitter.fire(val);
+        },
+        fireAccept: () => {
+          acceptEmitter.fire();
+        }
+      };
+      mockState.activeQuickPicks.push(qp);
+      return qp;
+    },
     createTreeView: (_id: string, options: any) => ({
       ...options,
       dispose: () => {}
@@ -242,7 +318,8 @@ export const mockVscode = {
     registerTreeDataProvider: (_id: string, _provider: any) => ({
       dispose: () => {}
     }),
-    showQuickPick: async (items: any[]) => items[0]
+    showQuickPick: async (items: any[]) =>
+      mockState.quickPickSelector ? mockState.quickPickSelector(items) : items[0]
   },
   commands: {
     registerCommand: (command: string, callback: Function) => {
