@@ -187,3 +187,7 @@ patched-release retest. New service controls also need Ubuntu-specific checks.
   service lifecycle checks in that private session.
   Service checks exercise start/stop/restart, fixed menu order, sensitivity while
   busy, editor refusal, and a screenshot of the native submenu.
+- `cargo test --locked --test bridge_integration` and
+  `npm --prefix companion-ide test` verify the headless `--bridge` JSONL
+  process lifecycle and the TypeScript IDE companion extension using isolated
+  temp profiles and mock transports.

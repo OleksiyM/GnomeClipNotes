@@ -32,13 +32,14 @@ the product. Do not turn a local bug fix into a rewrite or infrastructure projec
   code stays here; the overlay is **St/Clutter + Shell CSS**, not HTML/WebKit.
 - **Shared Store:** SQLite operations/migrations in `src/store.rs`. Both daemon,
   Full editors, and `--bridge` open connections (WAL, busy timeout); the daemon
-  is not the only writer. Full saves send `EditorSaved` and `--bridge` saves
+  is not the only writer. Full saves send `EditorSaved` and `--bridge` mutations
   call `NotifyChanged`; the service emits `Changed` so Library/overlay refresh.
   Preserve this propagation when adding mutations.
 - **IDE companion (`companion-ide/`):** Separate TypeScript extension communicating
-  with `gnome-clip-notes --bridge` (`src/bridge.rs`) over JSONL stdio and
-  projecting notes as `.md` files in `$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/`
-  without bundling SQLite/D-Bus or holding an idle `update_lock`.
+  with `gnome-clip-notes --bridge` (`src/bridge.rs`) over JSONL stdio (locally or
+  over SSH) and projecting notes as `.md` files in
+  `$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/` without bundling SQLite/D-Bus
+  or holding an idle `update_lock`.
 - **Two previews, intentionally:** Native uses bounded GTK blocks in the daemon;
   Full uses pulldown-cmark → filtered HTML → WebKitGTK in a separate editor.
   A per-editor systemd *service* cleans up the entire cgroup, including WebKit
@@ -133,6 +134,8 @@ need desktop/systemd permission. [Test details](docs/manual-testing.md).
   (add `--export` for export); Shell/input: `bash scripts/test-shell.sh`.
 - Process lifetime: `bash scripts/test-editor-process.sh` (also `--view`);
   update coordination: `bash scripts/test-update.sh`.
+- IDE companion: `npm --prefix companion-ide test` and
+  `npm --prefix companion-ide run package`.
 - Messages: `scripts/translations.py update` then `check`; locale behavior:
   `bash scripts/test-i18n-runtime.sh` / `bash scripts/test-i18n-ui.sh`.
 - Packages: `bash scripts/build-package.sh`; installer changes also need

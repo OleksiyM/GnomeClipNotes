@@ -33,7 +33,7 @@ No native SQLite, C bindings, or D-Bus libraries are bundled into the extension.
 
 ### Requirements
 
-- **GnomeClipNotes `1.6.0` or newer** installed locally (providing `gnome-clip-notes --bridge`), or a built `gnome-clip-notes` binary reachable via `gnomeClipNotes.bridgePath`.
+- **GnomeClipNotes `1.6.0` or newer** for browsing and editing (`1.6.1+` for hover metadata; `1.7.0+` for `New Note`, `Search Notes`, `Rename Note`, and `Move Note to Folder...`), installed locally or reachable on a remote Linux host via SSH.
 - A compatible IDE: **Antigravity IDE**, **VSCodium**, or **VS Code** (`>= 1.85.0`).
 
 ### Install from GitHub Releases (`.vsix`)
@@ -58,7 +58,7 @@ No native SQLite, C bindings, or D-Bus libraries are bundled into the extension.
      code --install-extension gnome-clip-notes-ide-<VERSION>.vsix
      ```
 
-4. When `gnomeClipNotes.bridgePath` is left at the default (`"gnome-clip-notes"`), the extension checks `PATH` first and then falls back to `~/Applications/GnomeClipNotes/gnome-clip-notes` and `~/.local/bin/gnome-clip-notes`. If your binary lives elsewhere (for example, a local Cargo build), set **`gnomeClipNotes.bridgePath`** in your IDE settings (`~/` is expanded automatically).
+4. By default, `gnomeClipNotes.connectionMode` is `"local"` and `gnomeClipNotes.bridgePath` (`"gnome-clip-notes"`) checks `PATH` first and then falls back to `~/Applications/GnomeClipNotes/gnome-clip-notes` and `~/.local/bin/gnome-clip-notes`. If your binary lives elsewhere (for example, a local Cargo build), set **`gnomeClipNotes.bridgePath`** in your IDE settings (`~/` is expanded automatically). To connect from another machine (such as macOS) over SSH without a wrapper script, set **`gnomeClipNotes.connectionMode`** to `"ssh"` and set **`gnomeClipNotes.sshHost`** (plus optional **`gnomeClipNotes.remoteBridgePath`**).
 
 ### Build and install from source
 

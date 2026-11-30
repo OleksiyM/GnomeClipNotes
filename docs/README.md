@@ -15,7 +15,7 @@
   invariants, change entry points, verification and release sequence. Follow its
   links for the relevant area rather than reading the entire documentation first.
 - [Product direction](product.md): Capture → Curate → Organize → Export → Develop → Reuse.
-- [Architecture](architecture.md): Rust service, SQLite, Shell and editor processes.
+- [Architecture](architecture.md): Rust service, SQLite, Shell, editor processes, and headless IDE bridge.
 - [Interface design](interface.md): native patterns and interaction rules.
 - [Translations](translations.md): message and locale contract.
 - [Distribution](distribution.md): installer boundaries and update protocol.

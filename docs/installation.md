@@ -242,7 +242,9 @@ Starting with `1.6.0`, each release also publishes `gnome-clip-notes-ide-<VERSIO
 alongside its checksum and provenance bundle. This extension connects **Antigravity IDE**,
 **VSCodium**, or **VS Code** (`>= 1.85.0`) to your local notes via `gnome-clip-notes --bridge`.
 
-1. Install or update the desktop app (`1.6.0` or newer) using Standard, Guided, or
+1. Install or update the desktop app (`1.6.0` or newer for browsing and editing;
+   `1.6.1+` for hover metadata; `1.7.0+` for `New Note`, `Search Notes`,
+   `Rename Note`, and `Move Note to Folder...`) using Standard, Guided, or
    manual archive installation.
 2. Download `gnome-clip-notes-ide-<VERSION>.vsix` from
    [GitHub Releases](https://github.com/OleksiyM/GnomeClipNotes/releases) (verify with

@@ -43,57 +43,29 @@ Plain text and Markdown, stored locally. No account, cloud storage or
 synchronization service. Images, files and raw HTML storage remain outside the
 current scope. Settings → Shortcuts lists the available bindings and alternatives.
 
-Since 1.1.0, the applications-menu launcher opens Library directly.
-Super+V and the panel indicator keep opening the overlay.
+**What's new in 1.7.0:** The optional **IDE companion extension** (`companion-ide/`,
+`.vsix`) now includes built-in **SSH transport mode** (`gnomeClipNotes.connectionMode = "ssh"`
+with `sshHost`) for editing notes from another machine such as macOS without wrapper scripts,
+plus **New Note** (deferred local RAM drafts saved to `Notes` on first non-empty save), live
+**Search Notes**, **Rename Note**, and **Move Note to Folder...**, backed by `create_item`,
+`rename_item`, `move_item`, `search_items`, `list_filters`, and `list_items` pagination in
+`gnome-clip-notes --bridge`.
 
-Since 1.2.0, Library's **All Items** brings History, Notes and folders into one
-searchable view, with each item's collection clearly labelled. Use **Select**
-to work with multiple items across search results and pages: **Combine** them
-into a new Note, **Copy** their text, **Export** them to Markdown, **Move** them
-to Notes or a folder, or **Delete** them with confirmation.
+<details>
+<summary><strong>Earlier release highlights (1.1.0 – 1.6.1)</strong></summary>
 
-Since 1.3.0, Library offers **categories, subcategories and comments**, independent
-of folders. Enable comments and categories separately in **Settings → Comments &
-Categories**; both are off by default. Use subcategories as labels or saved
-questions, and comments for your answers or context. Filter by category,
-subcategory or comment text; Markdown exports preserve these annotations.
-Collection and category tags keep each card's context visible at a glance.
+- **1.6.1:** Pin indicators in the IDE **Notes & Folders** tree, lazy hover metadata cards (`read_item_details` with character/word counts and live `settings.json` category/comment gating), resilient `bridgePath` lookup (`~/`, `PATH`, `~/Applications/GnomeClipNotes/`, `~/.local/bin/`), and leaner `.vsix` packaging.
+- **1.6.0:** Headless JSONL bridge (`gnome-clip-notes --bridge`) with `NotifyChanged` / `Changed` D-Bus sync and optimistic revision checks, plus the optional TypeScript **IDE companion extension** (`companion-ide/`) projecting notes as `0700`/`0600` RAM `.md` files with dual save triggers and side-by-side `CONFLICT` diffs.
+- **1.5.0:** Automatic **rich text (HTML) to Markdown** clipboard conversion (toggleable under **Settings → General → Rich text capture**), preserving bare URLs and IDE code snippets while promoting multi-column HTML tables from browsers and Google Docs / Sheets.
+- **1.4.0:** Folder-scoped **note pinning** inside **Notes** and custom folders (`pinned_at DESC`), pin indicators, **Filters** popover support, and unpin confirmation on cross-folder moves.
+- **1.3.3:** Refined draft/editor indicators (bullet `•` on unsaved drafts, no autofocus in Native preview, circular info icon) and adaptive card grids/page capacity.
+- **1.3.2:** Added **GNOME Shell 51** compatibility.
+- **1.3.1:** Configurable **clipboard ownership** in **Settings → General** (preserve formatting vs. plain-text ownership) and improved Native Markdown nested lists and inline code styling.
+- **1.3.0:** Folder-independent **categories, subcategories, and comments** (off by default in **Settings → Comments & Categories**), filterable in Library and preserved in Markdown exports.
+- **1.2.0:** Unified searchable **All Items** view and **Select** bulk actions across pages (**Combine**, **Copy**, **Export**, **Move**, **Delete**).
+- **1.1.0:** Applications-menu launcher opens Library directly while **Super+V** and the panel indicator keep opening the overlay.
 
-Since 1.3.1, clipboard capture provides configurable **clipboard ownership** in
-**Settings → General**: keep source application formatting (preserving Telegram
-styles, HTML and spreadsheet tables) or immediately take plain-text ownership.
-Native Markdown preview also fixes nested list rendering and adds distinct styling
-for inline code.
-
-Since 1.3.2, the Shell extension adds support for **GNOME Shell 51**, updating
-widget orientation properties to match upstream St API requirements.
-
-Since 1.3.3, editor and library controls receive refined indicators: a clean
-bullet (`•`) marks unsaved drafts, native preview avoids autofocusing on open,
-and the card info button uses the standard circular symbol (`help-about-symbolic`).
-Card grids and page capacity also adapt reliably to long titles and window resizing.
-
-Since 1.4.0, Library supports **folder-scoped note pinning**: pin important notes
-inside **Notes** or custom collections/folders (**Collections**) so they stay at the top
-(`pinned_at DESC`), while preserving chronological order across **All Items** and
-**History**. Pinned cards display a subtle pin indicator, can be filtered in the
-**Filters** popover, and prompt for confirmation before moving to another folder where
-the pin is cleared.
-
-Since 1.5.0, clipboard capture supports **rich text (HTML) to Markdown conversion**:
-copying formatted articles, headings, links, lists, quotes, code blocks and tables
-from web browsers or **Google Docs / Sheets** automatically saves clean GitHub-Flavored
-Markdown, while preserving literal plain text for bare URLs (`Link`) and code snippets
-copied from IDEs (**VS Code**, **JetBrains**). Toggle **Convert rich text to Markdown**
-in **Settings → General** under **Rich text capture** (enabled by default).
-
-Since 1.6.0, **GnomeClipNotes** includes a headless JSONL bridge (`gnome-clip-notes --bridge`)
-and an optional **IDE companion extension** (`companion-ide/`, distributed as a `.vsix` for
-**Antigravity IDE**, **VSCodium**, and **VS Code**). Browse, create, search, rename, and move
-notes from your **Notes & Folders** sidebar locally or over SSH, edit them as local `.md` files
-in a private RAM session directory (`$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/`) with IDE
-AI agents, save safely with revision conflict detection (`CONFLICT` opens a side-by-side Diff),
-and keep your running desktop Library and Shell overlay updated via D-Bus without locking updates.
+</details>
 
 ## Install
 
@@ -161,7 +133,8 @@ experimental.
 To browse and edit saved notes in **Antigravity IDE**, **VSCodium**, or **VS Code**,
 download `gnome-clip-notes-ide-<VERSION>.vsix` from
 [GitHub Releases](https://github.com/OleksiyM/GnomeClipNotes/releases) (after installing
-GnomeClipNotes `1.6.0` or newer) and install it via **Install from VSIX...** or CLI
+GnomeClipNotes `1.6.0+` for browsing/editing, or `1.7.0+` for creating, searching,
+renaming, and moving notes) and install it via **Install from VSIX...** or CLI
 (`antigravity-ide` / `codium` / `code --install-extension ...`). See
 [companion-ide/README.md](companion-ide/README.md) and
 [IDE companion installation](docs/installation.md#ide-companion-extension-optional)
