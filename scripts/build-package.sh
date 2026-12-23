@@ -11,3 +11,4 @@ cargo build --manifest-path "${project_dir}/Cargo.toml" --release --locked
 "${project_dir}/scripts/translations.py" check-catalogs
 "${project_dir}/scripts/translations.py" build --output "${project_dir}/target/locales"
 python3 "${project_dir}/scripts/package-release.py" --project-dir "${project_dir}" --output-dir "${dist_dir}"
+python3 "${project_dir}/scripts/package-companion.py" --project-dir "${project_dir}" --output-dir "${dist_dir}"
