@@ -1,12 +1,12 @@
 mod bridge;
 mod card_metadata;
 mod classification;
-mod classification_filters;
+pub mod classification_filters;
 mod classification_preferences;
 #[cfg(debug_assertions)]
 mod classification_smoke;
 mod classification_ui;
-mod date_picker;
+pub mod date_picker;
 mod editor_process;
 #[cfg(debug_assertions)]
 mod editor_smoke;
@@ -25,9 +25,10 @@ mod library_items;
 mod library_selection;
 mod model;
 mod preferences;
-mod preview_native;
+pub mod preview_native;
 mod release_check;
 mod rich_capture;
+pub mod shared_ui;
 #[cfg(debug_assertions)]
 mod smoke;
 mod store;
@@ -43,6 +44,8 @@ use glib::{translate::ToGlibPtr, variant::ToVariant};
 use std::{cell::RefCell, rc::Rc};
 
 pub const APP_ID: &str = "io.github.OleksiyM.GnomeClipNotes";
+pub const COMPANION_APP_ID: &str = "io.github.OleksiyM.GnomeClipNotes.Companion";
+pub use crate::model::{Category, Subcategory};
 const PATH: &str = "/io/github/OleksiyM/GnomeClipNotes";
 const INTERFACE: &str = "io.github.OleksiyM.GnomeClipNotes.Service";
 thread_local! { static SERVICE_STATE: RefCell<Option<Rc<State>>> = const { RefCell::new(None) }; }
@@ -81,6 +84,10 @@ pub type PreviewFactory = Rc<dyn Fn(&adw::ApplicationWindow) -> Preview>;
 
 pub fn run_editor(factory: PreviewFactory) -> glib::ExitCode {
     editor_process::run(factory)
+}
+
+pub fn register_ui_resources() {
+    ui::register_resources();
 }
 impl State {
     pub fn open_clipboard(self: &Rc<Self>) {

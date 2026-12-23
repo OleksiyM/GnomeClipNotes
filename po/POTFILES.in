@@ -1,3 +1,9 @@
+src/bin/gnome-clip-notes-companion/config.rs
+src/bin/gnome-clip-notes-companion/main.rs
+src/bin/gnome-clip-notes-companion/protocol.rs
+src/bin/gnome-clip-notes-companion/transport.rs
+src/bin/gnome-clip-notes-companion/tray.rs
+src/bin/gnome-clip-notes-companion/ui.rs
 src/bin/gnome-clip-notes-editor.rs
 src/bridge.rs
 src/card_metadata.rs
@@ -23,6 +29,7 @@ src/preview_native.rs
 src/preview_webkit.rs
 src/release_check.rs
 src/rich_capture.rs
+src/shared_ui.rs
 src/store.rs
 src/ui.rs
 src/update.rs

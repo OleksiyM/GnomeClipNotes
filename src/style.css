@@ -23,10 +23,16 @@
   box-shadow: 0 0 0 2px alpha(@accent_bg_color, .55);
 }
 .editor-paper {
-  background: alpha(@view_fg_color, .035);
+  background: mix(@view_bg_color, @card_bg_color, .55);
   border: 1px solid alpha(@view_fg_color, .12);
-  border-radius: 12px;
+  border-radius: 14px;
+  box-shadow: 0 1px 4px alpha(black, .06);
 }
 .editor-paper textview, .editor-paper textview text { background: transparent; }
-.editor-text { font-size: 1em; line-height: 1.5; }
+.editor-text { font-size: 1.03em; line-height: 1.6; }
+.editor-status-bar {
+  border-top: 1px solid alpha(@view_fg_color, .08);
+  padding: 6px 20px;
+  font-size: 0.82em;
+}
 .preview-text { font-size: 1.05em; line-height: 1.5; }

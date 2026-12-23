@@ -22,33 +22,6 @@ pub(crate) fn margins(widget: &impl IsA<gtk::Widget>, n: i32) {
     widget.set_margin_start(n);
     widget.set_margin_end(n);
 }
-fn date(time: i64) -> String {
-    glib::DateTime::from_unix_local(time)
-        .and_then(|d| d.format("%b %e, %Y · %H:%M"))
-        .map(|s| s.to_string())
-        .unwrap_or_default()
-}
-
-fn content_length(content: &str) -> String {
-    // Independent quantities need independent plural selection. These are two
-    // complete statistics, not pieces of a grammatical sentence.
-    let characters = ntrf(
-        "{count} character",
-        "{count} characters",
-        content.chars().count() as u64,
-        &[],
-    );
-    let words = ntrf(
-        "{count} word",
-        "{count} words",
-        content.split_whitespace().count() as u64,
-        &[],
-    );
-    trf(
-        "{characters} · {words}",
-        &[("characters", &characters), ("words", &words)],
-    )
-}
 fn title(item: &Item) -> String {
     if item.title.is_empty() {
         if item.kind == "link" {
@@ -134,7 +107,7 @@ fn main_menu_model(settings: Option<&gio::Settings>) -> gio::Menu {
     model
 }
 
-pub fn init(state: &Rc<State>) {
+pub(crate) fn register_resources() {
     let bytes = glib::Bytes::from_static(include_bytes!(concat!(
         env!("OUT_DIR"),
         "/resources.gresource"
@@ -156,6 +129,10 @@ pub fn init(state: &Rc<State>) {
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
     }
+}
+
+pub fn init(state: &Rc<State>) {
+    register_resources();
     apply_theme(&state.store.borrow().settings.theme);
 }
 pub(crate) fn apply_theme(theme: &str) {
@@ -333,111 +310,25 @@ pub fn show(state: &Rc<State>) {
         .label(tr("Filters"))
         .tooltip_text(tr("Filter Items"))
         .build();
-    let filter_popover = gtk::Popover::new();
     filter_button.set_widget_name("library-filters");
-    filter_popover.set_widget_name("library-filter-popover");
-    // On Wayland the outer popover can lose outside-click dismissal after a
-    // nested GtkDropDown closes. GTK may redirect a main-surface event to the
-    // popover itself, so handle it on both widgets. Popup-surface events still
-    // belong to GTK; the dismissing click must not activate content underneath.
-    for owner in [
-        window.clone().upcast::<gtk::Widget>(),
-        filter_popover.clone().upcast::<gtk::Widget>(),
-    ] {
-        let outside_click = gtk::EventControllerLegacy::new();
-        outside_click.set_propagation_phase(gtk::PropagationPhase::Capture);
-        {
-            let window = window.downgrade();
-            let popover = filter_popover.downgrade();
-            outside_click.connect_event(move |_, event| {
-                if !matches!(
-                    event.event_type(),
-                    gtk::gdk::EventType::ButtonPress | gtk::gdk::EventType::TouchBegin
-                ) {
-                    return glib::Propagation::Proceed;
-                }
-                if let (Some(window), Some(popover)) = (window.upgrade(), popover.upgrade()) {
-                    if popover.is_visible() && event.surface() == window.surface() {
-                        popover.popdown();
-                        return glib::Propagation::Stop;
-                    }
-                }
-                glib::Propagation::Proceed
-            });
-        }
-        owner.add_controller(outside_click);
-    }
-    let filters = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    filters.set_width_request(280);
-    margins(&filters, 12);
-    let filter_title = label("Filter Items");
-    filter_title.add_css_class("heading");
-    filter_title.set_xalign(0.0);
-    filters.append(&filter_title);
-    let kinds = gtk::DropDown::from_strings(&[&tr("All types"), &tr("Text"), &tr("Links")]);
-    kinds.set_widget_name("library-filter-kind");
-    filters.append(&kinds);
-    let dates = gtk::DropDown::from_strings(&[
-        &tr("Any time"),
-        &tr("Today"),
-        &tr("Yesterday"),
-        &tr("This week"),
-        &tr("Last 30 days"),
-        &tr("Custom range"),
-    ]);
-    dates.set_widget_name("library-filter-dates");
-    filters.append(&dates);
-    let from_picker =
-        crate::date_picker::DatePicker::new("library-filter-from", &tr("From YYYY-MM-DD"));
-    let until_picker =
-        crate::date_picker::DatePicker::new("library-filter-until", &tr("To YYYY-MM-DD"));
-    let from = from_picker.entry;
-    let until = until_picker.entry;
-    let from_row = from_picker.row;
-    let until_row = until_picker.row;
-    from_row.set_visible(false);
-    until_row.set_visible(false);
-    filters.append(&from_row);
-    filters.append(&until_row);
-    let date_hint = gtk::Label::builder()
-        .wrap(true)
-        .max_width_chars(28)
-        .xalign(0.0)
-        .visible(false)
-        .build();
-    date_hint.set_widget_name("library-filter-date-hint");
-    date_hint.add_css_class("caption");
-    date_hint.add_css_class("dim-label");
-    filters.append(&date_hint);
-    let filter_scroll = gtk::ScrolledWindow::builder()
-        .child(&filters)
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .propagate_natural_width(true)
-        .max_content_height(480)
-        .propagate_natural_height(true)
-        .build();
-    filter_popover.set_child(Some(&filter_scroll));
+    let fp = crate::shared_ui::build_filter_popover(&window, "library-filter");
+    let filter_popover = fp.popover;
+    let kinds = fp.kinds;
+    let date_controls = fp.date_controls;
+    let dates = date_controls.dates.clone();
+    let from = date_controls.from.clone();
+    let until = date_controls.until.clone();
+    let from_row = date_controls.from_row.clone();
+    let until_row = date_controls.until_row.clone();
+    let source_names = fp.source_names;
+    let source_values = Rc::new(RefCell::new(Vec::<String>::new()));
+    let source = fp.source;
+    let pinned_filter = fp.pinned_filter;
+    let classification_filters = fp.classification_filters;
+    let clear_filters = fp.clear_filters;
     filter_button.set_popover(Some(&filter_popover));
     search_row.append(&filter_button);
     content.append(&search_row);
-    let source_names = gtk::StringList::new(&[&tr("All apps")]);
-    let source_values = Rc::new(RefCell::new(Vec::<String>::new()));
-    let source = gtk::DropDown::builder()
-        .model(&source_names)
-        .enable_search(true)
-        .build();
-    filters.append(&source);
-    source.set_widget_name("library-filter-source");
-    let pinned_filter =
-        gtk::DropDown::from_strings(&[&tr("All items"), &tr("Pinned only"), &tr("Unpinned only")]);
-    pinned_filter.set_widget_name("library-filter-pinned");
-    filters.append(&pinned_filter);
-    let classification_filters = crate::classification_filters::Filters::new();
-    filters.append(&classification_filters.widget);
-    let clear_filters = button("Clear filters");
-    clear_filters.set_widget_name("library-clear-filters");
-    clear_filters.add_css_class("flat");
-    filters.append(&clear_filters);
     let applied_date_range = Rc::new(Cell::new((0i64, 0i64)));
     let resetting_filters = Rc::new(Cell::new(false));
     let summary = gtk::Label::new(None);
@@ -667,22 +558,7 @@ pub fn show(state: &Rc<State>) {
                     }
                 }
             }
-            // Incomplete date input is not an empty query. Keep the last valid
-            // range while the other live filters and search continue to work.
-            match date_range(dates.selected(), &from.text(), &until.text()) {
-                Ok(range) => {
-                    applied_date_range.set(range);
-                    date_hint.set_visible(false);
-                }
-                Err(message) => {
-                    date_hint.set_text(&trf(
-                        "{message}. The previous date filter stays active.",
-                        &[("message", &message)],
-                    ));
-                    date_hint.set_visible(true);
-                }
-            }
-            let (since, end) = applied_date_range.get();
+            let (since, end) = date_controls.apply_to(&applied_date_range);
             let count = u8::from(kinds.selected() != 0)
                 + u8::from(source.selected() != 0)
                 + u8::from(pinned_filter.selected() != 0)
@@ -1032,68 +908,6 @@ pub fn show(state: &Rc<State>) {
     *state.window.borrow_mut() = Some(window.clone());
     refresh();
     window.present();
-}
-
-fn date_range(index: u32, from: &str, until: &str) -> Result<(i64, i64), String> {
-    let today = glib::DateTime::now_local().map_err(|e| e.to_string())?;
-    let midnight = glib::DateTime::new(
-        &glib::TimeZone::local(),
-        today.year(),
-        today.month(),
-        today.day_of_month(),
-        0,
-        0,
-        0.0,
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(match index {
-        1 => (midnight.to_unix(), 0),
-        2 => (
-            midnight.add_days(-1).unwrap().to_unix(),
-            midnight.to_unix() - 1,
-        ),
-        3 => (
-            midnight
-                .add_days(1 - today.day_of_week())
-                .unwrap()
-                .to_unix(),
-            0,
-        ),
-        4 => (now() - 30 * 86400, 0),
-        5 => {
-            let parse = |s: &str| -> Result<glib::DateTime, String> {
-                let parts: Vec<i32> = s
-                    .split('-')
-                    .map(str::parse)
-                    .collect::<Result<_, _>>()
-                    .map_err(|_| tr("Use dates in YYYY-MM-DD format"))?;
-                if parts.len() != 3 {
-                    return Err(tr("Use dates in YYYY-MM-DD format"));
-                }
-                glib::DateTime::new(
-                    &glib::TimeZone::local(),
-                    parts[0],
-                    parts[1],
-                    parts[2],
-                    0,
-                    0,
-                    0.0,
-                )
-                .map_err(|_| tr("Invalid date"))
-            };
-            let start = parse(from)?.to_unix();
-            let end = parse(until)?
-                .add_days(1)
-                .map_err(|e| e.to_string())?
-                .to_unix()
-                - 1;
-            if start > end {
-                return Err(tr("Start date must be before end date"));
-            }
-            (start, end)
-        }
-        _ => (0, 0),
-    })
 }
 
 fn card(state: &Rc<State>, item: &Item, selecting: bool, collection: Option<&Group>) -> gtk::Box {
@@ -1447,264 +1261,32 @@ where
     F: Fn() -> Fut + 'static,
     Fut: std::future::Future<Output = crate::release_check::Outcome> + 'static,
 {
-    let dialog = adw::Dialog::builder()
-        .title(tr("About"))
-        .content_width(460)
-        .content_height(620)
-        .build();
-    dialog.set_widget_name("about-dialog");
-    let toolbar = adw::ToolbarView::new();
-    toolbar.add_top_bar(&adw::HeaderBar::new());
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 14);
-    margins(&content, 20);
-    let identity = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    let icon = gtk::Image::from_icon_name(crate::APP_ID);
-    icon.set_pixel_size(48);
-    identity.append(&icon);
-    let name = gtk::Label::new(Some("GnomeClipNotes"));
-    name.add_css_class("title-1");
-    name.set_wrap(true);
-    name.set_justify(gtk::Justification::Center);
-    identity.append(&name);
-    let version = gtk::Label::new(Some(&trf(
-        "Version {version}",
-        &[("version", env!("CARGO_PKG_VERSION"))],
-    )));
-    version.add_css_class("dim-label");
-    identity.append(&version);
-    let status = gtk::Label::builder()
-        .wrap(true)
-        .justify(gtk::Justification::Center)
-        .visible(false)
-        .build();
-    status.set_widget_name("update-status");
-    identity.append(&status);
-    let description =
-        label("Clipboard history and Markdown notes.\nStored privately on this device.");
-    description.set_wrap(true);
-    description.set_justify(gtk::Justification::Center);
-    description.add_css_class("dim-label");
-    identity.append(&description);
-    content.append(&identity);
-    let actions = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    actions.set_halign(gtk::Align::Center);
-    let check = button("Check for Updates");
-    check.add_css_class("pill");
-    check.set_tooltip_text(Some(&tr("Checks GitHub for a public release only when requested. Notes and clipboard contents are never sent.")));
-    let release = button("View Release");
-    check.set_widget_name("check-for-updates");
-    release.set_widget_name("view-release");
-    release.add_css_class("suggested-action");
-    release.set_visible(false);
-    actions.append(&check);
-    actions.append(&release);
-    content.append(&actions);
-    let toast_overlay = adw::ToastOverlay::new();
-    let links = adw::PreferencesGroup::new();
-    for (title, uri) in [
-        (tr("Website"), crate::release_check::WEBSITE),
-        ("GitHub".into(), crate::release_check::REPOSITORY),
-        ("X".into(), "https://x.com/oleksiyML"),
-    ] {
-        let row = adw::ActionRow::builder()
-            .title(title)
-            .activatable(true)
-            .build();
-        row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
-        let weak_dialog = dialog.downgrade();
-        let weak_toast = toast_overlay.downgrade();
-        row.connect_activated(move |_| {
-            if let (Some(dialog), Some(toast)) = (weak_dialog.upgrade(), weak_toast.upgrade()) {
-                open_about_link(&dialog, &toast, uri);
-            }
-        });
-        links.add(&row);
-    }
-    content.append(&links);
-    let legal_group = adw::PreferencesGroup::new();
-    let legal = adw::ActionRow::builder()
-        .title(tr("Legal"))
-        .subtitle("MIT License")
-        .activatable(true)
-        .build();
-    legal.set_widget_name("about-legal");
-    legal.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
-    let weak_dialog = dialog.downgrade();
-    legal.connect_activated(move |_| {
-        if let Some(parent) = weak_dialog.upgrade() {
-            let license = adw::Dialog::builder()
-                .title(tr("Legal"))
-                .content_width(520)
-                .content_height(480)
-                .build();
-            license.set_widget_name("about-license");
-            let text = gtk::Label::new(Some(include_str!("../LICENSE")));
-            text.set_wrap(true);
-            text.set_selectable(true);
-            text.set_xalign(0.0);
-            margins(&text, 24);
-            let toolbar = adw::ToolbarView::new();
-            toolbar.add_top_bar(&adw::HeaderBar::new());
-            toolbar.set_content(Some(
-                &gtk::ScrolledWindow::builder()
-                    .hscrollbar_policy(gtk::PolicyType::Never)
-                    .child(&text)
-                    .build(),
-            ));
-            license.set_child(Some(&toolbar));
-            license.present(Some(&parent));
-        }
-    });
-    legal_group.add(&legal);
-    content.append(&legal_group);
-    toolbar.set_content(Some(
-        &gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .propagate_natural_height(true)
-            .child(&content)
-            .build(),
-    ));
-    toast_overlay.set_child(Some(&toolbar));
-    dialog.set_child(Some(&toast_overlay));
-    let destination = Rc::new(RefCell::new(None::<String>));
-    let destination_open = destination.clone();
-    let weak_dialog = dialog.downgrade();
-    let weak_toast = toast_overlay.downgrade();
-    release.connect_clicked(move |_| {
-        let Some(uri) = destination_open.borrow().clone() else {
-            return;
-        };
-        if let (Some(dialog), Some(toast)) = (weak_dialog.upgrade(), weak_toast.upgrade()) {
-            open_about_link(&dialog, &toast, &uri);
-        }
-    });
-    let job = Rc::new(RefCell::new(None::<glib::JoinHandle<()>>));
-    let job_click = job.clone();
-    check.connect_clicked(move |button| {
-        button.set_sensitive(false);
-        release.set_visible(false);
-        destination.replace(None);
-        status.set_visible(true);
-        status.set_label(&tr("Checking for updates…"));
-        let (button, release, status, destination) = (
-            button.clone(),
-            release.clone(),
-            status.clone(),
-            destination.clone(),
-        );
-        let request = check_release();
-        job_click.replace(Some(glib::spawn_future_local(async move {
-            use crate::release_check::Outcome;
-            let text = match request.await {
-                Outcome::Current => tr("Up to date"),
-                Outcome::NewerBuild => tr("This build is newer than the latest public release."),
-                Outcome::Available(version) => {
-                    destination.replace(crate::release_check::release_url(&version));
-                    release.set_visible(true);
-                    trf("Update available: {version}", &[("version", &version)])
-                }
-                Outcome::NoRelease => {
-                    tr("No public release found. The repository may not be available yet.")
-                }
-                Outcome::RateLimited => {
-                    tr("GitHub refused or limited this request. Try again later.")
-                }
-                Outcome::Invalid => tr("GitHub returned unexpected release information."),
-                Outcome::Failed => {
-                    tr("Could not check for updates. Check your connection and try again.")
-                }
-                Outcome::Timeout => tr("The update check timed out. Try again later."),
-            };
-            status.set_label(&text);
-            button.set_sensitive(true);
-        })));
-    });
-    dialog.connect_closed(move |_| {
-        if let Some(job) = job.borrow_mut().take() {
-            job.abort();
-        }
-    });
-    dialog
-}
-
-fn open_about_link(dialog: &adw::Dialog, toast: &adw::ToastOverlay, uri: &str) {
-    let parent = dialog
-        .root()
-        .and_then(|root| root.downcast::<gtk::Window>().ok());
-    let weak_toast = toast.downgrade();
-    gtk::UriLauncher::new(uri).launch(parent.as_ref(), None::<&gio::Cancellable>, move |result| {
-        if result.is_err() {
-            if let Some(overlay) = weak_toast.upgrade() {
-                overlay.add_toast(adw::Toast::new(&tr(
-                    "Could not open the link in your browser.",
-                )));
-            }
-        }
-    });
+    let config = crate::shared_ui::AboutConfig {
+        icon_name: crate::APP_ID.into(),
+        app_name: "GnomeClipNotes".into(),
+        description: tr("Clipboard history and Markdown notes.\nStored privately on this device."),
+    };
+    crate::shared_ui::build_about_dialog_with_check(&config, check_release)
 }
 
 pub fn info(state: &Rc<State>, item: &Item) {
-    let group = adw::PreferencesGroup::new();
-    group.set_valign(gtk::Align::Start);
-    group.set_widget_name("item-details-properties");
-    let mut rows = vec![
-        (
-            mark("Source"),
-            if item.source.is_empty() {
-                tr("Unknown")
-            } else {
-                item.source.clone()
-            },
-        ),
-        (
-            mark("Origin"),
-            if item.origin == "manual" {
-                tr("Note")
-            } else {
-                tr("Clipboard")
-            },
-        ),
-        (mark("Created"), date(item.created_at)),
-        (mark("Edited"), date(item.updated_at)),
-        (mark("Last Copied"), date(item.copied_at)),
-    ];
-    if item.pinned_at > 0 && item.group_id >= 1 {
-        rows.push((mark("Pinned At"), date(item.pinned_at)));
-    }
-    rows.push((mark("Length"), content_length(&item.content)));
-    for (name, value) in rows {
-        let row = adw::ActionRow::builder()
-            .title(tr(name))
-            .subtitle(value)
-            .subtitle_selectable(true)
-            .subtitle_lines(0)
-            .build();
-        row.add_css_class("property");
-        row.set_use_markup(false);
-        group.add(&row);
-    }
-    margins(&group, 24);
-    let toolbar = adw::ToolbarView::new();
-    let header = adw::HeaderBar::new();
-    header.set_title_widget(Some(&adw::WindowTitle::new(
-        &tr("Item Details"),
-        &title(item),
-    )));
-    toolbar.add_top_bar(&header);
-    toolbar.set_content(Some(
-        &gtk::ScrolledWindow::builder()
-            .child(&group)
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .propagate_natural_height(true)
-            .max_content_height(600)
-            .build(),
-    ));
-    let dialog = adw::Dialog::builder()
-        .title(tr("Item Details"))
-        .content_width(440)
-        .child(&toolbar)
-        .build();
-    dialog.set_widget_name("item-details");
+    let data = crate::shared_ui::ItemDetailsData {
+        title: title(item),
+        source: item.source.clone(),
+        origin: item.origin.clone(),
+        created_at: item.created_at,
+        updated_at: item.updated_at,
+        copied_at: item.copied_at,
+        pinned_at: if item.group_id >= 1 {
+            item.pinned_at
+        } else {
+            0
+        },
+        char_count: item.content.chars().count(),
+        word_count: item.content.split_whitespace().count(),
+        extra_rows: Vec::new(),
+    };
+    let dialog = crate::shared_ui::build_item_details_dialog(&data);
     dialog.present(state.app.active_window().as_ref());
 }
 
@@ -1841,54 +1423,15 @@ pub(crate) fn editor_in_process_mode(state: &Rc<State>, id: Option<i64>, preview
     save.set_widget_name("save-note");
     header.pack_end(&save);
     root.add_top_bar(&header);
-    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    page.add_css_class("view");
-    let paper = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    paper.add_css_class("editor-paper");
-    margins(&paper, 12);
-    paper.set_overflow(gtk::Overflow::Hidden);
-    let clamp = adw::Clamp::builder()
-        .maximum_size(760)
-        .tightening_threshold(520)
-        .child(&paper)
-        .build();
-    page.append(&clamp);
-    clamp.set_vexpand(true);
-    root.set_content(Some(&page));
-    let stack = gtk::Stack::new();
-    stack.set_widget_name("editor-pages");
-    let modes = gtk::StackSwitcher::builder()
-        .stack(&stack)
-        .halign(gtk::Align::Center)
-        .build();
-    modes.set_widget_name("editor-modes");
-    margins(&modes, 6);
-    root.add_top_bar(&modes);
-    stack.set_vexpand(true);
-    paper.append(&stack);
-    let buffer = gtk::TextBuffer::new(None);
-    buffer.set_enable_undo(true);
-    buffer.set_max_undo_levels(200);
+    let workspace = crate::shared_ui::build_editor_workspace();
+    root.add_top_bar(&workspace.switcher);
+    root.set_content(Some(&workspace.container));
+    let stack = workspace.stack.clone();
+    let buffer = workspace.buffer.clone();
+    let text = workspace.text_view.clone();
     buffer.set_text(item.as_ref().map(|i| i.content.as_str()).unwrap_or(""));
     buffer.set_modified(false);
-    let text = gtk::TextView::builder()
-        .buffer(&buffer)
-        .wrap_mode(gtk::WrapMode::WordChar)
-        .top_margin(24)
-        .bottom_margin(24)
-        .left_margin(24)
-        .right_margin(24)
-        .monospace(true)
-        .build();
-    text.add_css_class("editor-text");
-    let scroll = gtk::ScrolledWindow::builder()
-        .child(&text)
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .build();
-    stack.add_titled(&scroll, Some("edit"), &tr("Editor"));
-    let preview_host = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    preview_host.set_vexpand(true);
-    stack.add_titled(&preview_host, Some("preview"), &tr("Preview"));
+    workspace.update_status();
     let dirty = Rc::new(Cell::new(false));
     let sync: Rc<dyn Fn()> = {
         let dirty = dirty.clone();
@@ -1932,37 +1475,19 @@ pub(crate) fn editor_in_process_mode(state: &Rc<State>, id: Option<i64>, preview
         let factory = state.preview_factory.clone();
         let full = RefCell::new(None::<crate::Preview>);
         let window = window.downgrade();
+        let workspace_preview = Rc::new(workspace);
         stack.connect_visible_child_name_notify(move |stack| {
             if stack.visible_child_name().as_deref() == Some("preview") {
+                let Some(window) = window.upgrade() else {
+                    return;
+                };
                 let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
-                if let Some(factory) = factory.as_ref() {
-                    if full.borrow().is_none() {
-                        let Some(window) = window.upgrade() else {
-                            return;
-                        };
-                        let preview = factory(&window);
-                        preview_host.append(&preview.widget);
-                        *full.borrow_mut() = Some(preview);
-                    }
-                    (full.borrow().as_ref().unwrap().set_content)(&text);
-                } else {
-                    while let Some(child) = preview_host.first_child() {
-                        preview_host.remove(&child);
-                    }
-                    let preview = crate::preview_native::build(&text);
-                    let scroll = gtk::ScrolledWindow::builder()
-                        .child(&preview)
-                        .hscrollbar_policy(gtk::PolicyType::Never)
-                        .vexpand(true)
-                        .build();
-                    preview_host.append(&scroll);
-                }
+                workspace_preview.render_preview(&text, &window, factory.as_ref(), &full);
             }
         });
     }
     let keys = gtk::EventControllerKey::new();
     {
-        let buffer = buffer.clone();
         let save = save.clone();
         keys.connect_key_pressed(move |_, key, _, mods| {
             if mods.contains(gtk::gdk::ModifierType::CONTROL_MASK) && key == gtk::gdk::Key::s {
@@ -1970,30 +1495,6 @@ pub(crate) fn editor_in_process_mode(state: &Rc<State>, id: Option<i64>, preview
                     save.emit_clicked();
                 }
                 return glib::Propagation::Stop;
-            }
-            if key == gtk::gdk::Key::Return
-                && !mods.intersects(
-                    gtk::gdk::ModifierType::CONTROL_MASK
-                        | gtk::gdk::ModifierType::SHIFT_MASK
-                        | gtk::gdk::ModifierType::ALT_MASK,
-                )
-                && buffer.selection_bounds().is_none()
-            {
-                let mut cursor = buffer.iter_at_offset(buffer.cursor_position());
-                let mut start = cursor;
-                start.set_line_offset(0);
-                let line = buffer.text(&start, &cursor, false);
-                let (prefix, remove) = continuation(&line);
-                if !prefix.is_empty() || remove > 0 {
-                    buffer.begin_user_action();
-                    if remove > 0 {
-                        buffer.delete(&mut start, &mut cursor);
-                    } else {
-                        buffer.insert(&mut cursor, &format!("\n{prefix}"));
-                    }
-                    buffer.end_user_action();
-                    return glib::Propagation::Stop;
-                }
             }
             glib::Propagation::Proceed
         });
@@ -2125,43 +1626,6 @@ pub(crate) fn editor_in_process_mode(state: &Rc<State>, id: Option<i64>, preview
     }
 }
 
-fn continuation(line: &str) -> (String, usize) {
-    let indent: String = line
-        .chars()
-        .take_while(|c| *c == ' ' || *c == '\t')
-        .collect();
-    let rest = &line[indent.len()..];
-    for marker in ["- [ ] ", "- [x] ", "- ", "* ", "+ "] {
-        if let Some(body) = rest.strip_prefix(marker) {
-            return if body.trim().is_empty() {
-                (String::new(), line.chars().count())
-            } else {
-                (
-                    format!(
-                        "{indent}{}",
-                        if marker.starts_with("- [") {
-                            "- [ ] "
-                        } else {
-                            marker
-                        }
-                    ),
-                    0,
-                )
-            };
-        }
-    }
-    if let Some((number, body)) = rest.split_once(". ") {
-        if let Ok(n) = number.parse::<u64>() {
-            return if body.trim().is_empty() {
-                (String::new(), line.chars().count())
-            } else {
-                (format!("{indent}{}. ", n.saturating_add(1)), 0)
-            };
-        }
-    }
-    (indent, 0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2219,6 +1683,7 @@ mod tests {
     }
     #[test]
     fn lists_continue_and_empty_markers_end() {
+        use crate::shared_ui::continuation;
         assert_eq!(continuation("  - task"), ("  - ".into(), 0));
         assert_eq!(continuation("9. item"), ("10. ".into(), 0));
         assert_eq!(continuation("- [x] done"), ("- [ ] ".into(), 0));

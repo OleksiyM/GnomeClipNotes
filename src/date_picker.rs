@@ -1,8 +1,137 @@
+use crate::i18n::{tr, trf};
+use crate::model::now;
 use adw::prelude::*;
+use std::cell::Cell;
 
-pub(crate) struct DatePicker {
+pub struct DatePicker {
     pub row: gtk::Box,
     pub entry: gtk::Entry,
+}
+
+pub struct DateFilterControls {
+    pub dates: gtk::DropDown,
+    pub from: gtk::Entry,
+    pub until: gtk::Entry,
+    pub from_row: gtk::Box,
+    pub until_row: gtk::Box,
+    pub date_hint: gtk::Label,
+}
+
+impl DateFilterControls {
+    pub fn new(prefix: &str) -> Self {
+        let dates = gtk::DropDown::from_strings(&[
+            &tr("Any time"),
+            &tr("Today"),
+            &tr("Yesterday"),
+            &tr("This week"),
+            &tr("Last 30 days"),
+            &tr("Custom range"),
+        ]);
+        dates.set_widget_name(&format!("{prefix}-dates"));
+        let from_picker = DatePicker::new(&format!("{prefix}-from"), &tr("From YYYY-MM-DD"));
+        let until_picker = DatePicker::new(&format!("{prefix}-until"), &tr("To YYYY-MM-DD"));
+        from_picker.row.set_visible(false);
+        until_picker.row.set_visible(false);
+        let date_hint = gtk::Label::builder()
+            .wrap(true)
+            .max_width_chars(28)
+            .xalign(0.0)
+            .visible(false)
+            .build();
+        date_hint.set_widget_name(&format!("{prefix}-date-hint"));
+        date_hint.add_css_class("caption");
+        date_hint.add_css_class("dim-label");
+        Self {
+            dates,
+            from: from_picker.entry,
+            until: until_picker.entry,
+            from_row: from_picker.row,
+            until_row: until_picker.row,
+            date_hint,
+        }
+    }
+
+    /// Evaluates the current preset/custom inputs, keeping `applied` on error.
+    pub fn apply_to(&self, applied: &Cell<(i64, i64)>) -> (i64, i64) {
+        // Incomplete date input is not an empty query. Keep the last valid
+        // range while the other live filters and search continue to work.
+        match date_range(self.dates.selected(), &self.from.text(), &self.until.text()) {
+            Ok(range) => {
+                applied.set(range);
+                self.date_hint.set_visible(false);
+            }
+            Err(message) => {
+                self.date_hint.set_text(&trf(
+                    "{message}. The previous date filter stays active.",
+                    &[("message", &message)],
+                ));
+                self.date_hint.set_visible(true);
+            }
+        }
+        applied.get()
+    }
+}
+
+pub fn date_range(index: u32, from: &str, until: &str) -> Result<(i64, i64), String> {
+    let today = glib::DateTime::now_local().map_err(|e| e.to_string())?;
+    let midnight = glib::DateTime::new(
+        &glib::TimeZone::local(),
+        today.year(),
+        today.month(),
+        today.day_of_month(),
+        0,
+        0,
+        0.0,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(match index {
+        1 => (midnight.to_unix(), 0),
+        2 => (
+            midnight.add_days(-1).unwrap().to_unix(),
+            midnight.to_unix() - 1,
+        ),
+        3 => (
+            midnight
+                .add_days(1 - today.day_of_week())
+                .unwrap()
+                .to_unix(),
+            0,
+        ),
+        4 => (now() - 30 * 86400, 0),
+        5 => {
+            let parse = |s: &str| -> Result<glib::DateTime, String> {
+                let parts: Vec<i32> = s
+                    .split('-')
+                    .map(str::parse)
+                    .collect::<Result<_, _>>()
+                    .map_err(|_| tr("Use dates in YYYY-MM-DD format"))?;
+                if parts.len() != 3 {
+                    return Err(tr("Use dates in YYYY-MM-DD format"));
+                }
+                glib::DateTime::new(
+                    &glib::TimeZone::local(),
+                    parts[0],
+                    parts[1],
+                    parts[2],
+                    0,
+                    0,
+                    0.0,
+                )
+                .map_err(|_| tr("Invalid date"))
+            };
+            let start = parse(from)?.to_unix();
+            let end = parse(until)?
+                .add_days(1)
+                .map_err(|e| e.to_string())?
+                .to_unix()
+                - 1;
+            if start > end {
+                return Err(tr("Start date must be before end date"));
+            }
+            (start, end)
+        }
+        _ => (0, 0),
+    })
 }
 
 impl DatePicker {
@@ -167,7 +296,7 @@ fn commit(entry: &gtk::Entry, popover: &gtk::Popover, date: &glib::DateTime) {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_date;
+    use super::{date_range, parse_date};
 
     #[test]
     fn calendar_initialization_requires_a_real_iso_date() {
@@ -184,5 +313,22 @@ mod tests {
             assert!(parse_date(text).is_none(), "{text}");
         }
         assert_eq!(parse_date("2024-02-29").unwrap().ymd(), (2024, 2, 29));
+    }
+
+    #[test]
+    fn date_range_presets_and_custom_validation() {
+        assert_eq!(date_range(0, "", "").unwrap(), (0, 0));
+        let (today_start, today_end) = date_range(1, "", "").unwrap();
+        assert!(today_start > 0 && today_end == 0);
+        let (y_start, y_end) = date_range(2, "", "").unwrap();
+        assert!(y_start > 0 && y_end == today_start - 1);
+
+        let (c_start, c_end) = date_range(5, "2026-05-01", "2026-05-03").unwrap();
+        assert!(c_start > 0 && c_end > c_start);
+
+        assert!(date_range(5, "2026-05-10", "2026-05-01").is_err());
+        assert!(date_range(5, "2026-5-1", "2026-05-01").is_ok());
+        assert!(date_range(5, "bad", "2026-05-01").is_err());
+        assert!(date_range(5, "2026-02-30", "2026-03-01").is_err());
     }
 }

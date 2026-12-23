@@ -163,7 +163,7 @@ msgstr ""
 msgid "A note cannot be empty"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "About"
 msgstr ""
 
@@ -219,7 +219,7 @@ msgstr ""
 msgid "All Items"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs src/ui.rs
 msgid "All apps"
 msgstr ""
 
@@ -227,7 +227,7 @@ msgstr ""
 msgid "All categories"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "All items"
 msgstr ""
 
@@ -239,7 +239,7 @@ msgstr ""
 msgid "All subcategories"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "All types"
 msgstr ""
 
@@ -251,7 +251,7 @@ msgstr ""
 msgid "Another service instance started. Check its status before trying again."
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "Any time"
 msgstr ""
 
@@ -335,11 +335,11 @@ msgstr ""
 msgid "Changes are written to the installed Shell extension settings"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Check for Updates"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Checking for updates…"
 msgstr ""
 
@@ -347,7 +347,7 @@ msgstr ""
 msgid "Checking which exported items can be removed…"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Checks GitHub for a public release only when requested. Notes and clipboard contents are never sent."
 msgstr ""
 
@@ -404,11 +404,11 @@ msgstr ""
 msgid "Cleanup was cancelled. All items and folders were kept in the application."
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Clear filters"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Clipboard"
 msgstr ""
 
@@ -518,7 +518,7 @@ msgstr ""
 msgid "Copy text, create a note, or adjust your filters."
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Could not check for updates. Check your connection and try again."
 msgstr ""
 
@@ -534,7 +534,7 @@ msgid ""
 "{error}"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Could not open the link in your browser."
 msgstr ""
 
@@ -546,7 +546,7 @@ msgstr ""
 msgid "Create another place for pinned items"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Created"
 msgstr ""
 
@@ -568,7 +568,7 @@ msgstr ""
 msgid "Custom folders"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "Custom range"
 msgstr ""
 
@@ -709,11 +709,11 @@ msgstr ""
 msgid "Edit Item"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Edited"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Editor"
 msgstr ""
 
@@ -786,7 +786,7 @@ msgstr ""
 msgid "Files were saved, but the export folder could not be remembered: {error}"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs src/ui.rs
 msgid "Filter Items"
 msgstr ""
 
@@ -817,7 +817,7 @@ msgstr ""
 msgid "From"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "From YYYY-MM-DD"
 msgstr ""
 
@@ -845,11 +845,11 @@ msgstr ""
 msgid "General"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "GitHub refused or limited this request. Try again later."
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "GitHub returned unexpected release information."
 msgstr ""
 
@@ -918,11 +918,11 @@ msgstr ""
 msgid "Info"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "Invalid date"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs src/ui.rs
 msgid "Item Details"
 msgstr ""
 
@@ -954,19 +954,19 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "Last 30 days"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Last Copied"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Legal"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Length"
 msgstr ""
 
@@ -982,7 +982,7 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Links"
 msgstr ""
 
@@ -1118,7 +1118,7 @@ msgstr ""
 msgid "No installed applications were found."
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "No public release found. The repository may not be available yet."
 msgstr ""
 
@@ -1126,7 +1126,7 @@ msgstr ""
 msgid "None"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs src/ui.rs
 msgid "Note"
 msgstr ""
 
@@ -1207,7 +1207,7 @@ msgstr ""
 msgid "Organize items with categories and subcategories, independently of folders."
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Origin"
 msgstr ""
 
@@ -1269,11 +1269,11 @@ msgstr ""
 msgid "Pinned"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Pinned At"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Pinned only"
 msgstr ""
 
@@ -1285,7 +1285,7 @@ msgstr ""
 msgid "Preserve source formatting"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Preview"
 msgstr ""
 
@@ -1499,7 +1499,7 @@ msgstr ""
 msgid "Show Collections"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Source"
 msgstr ""
 
@@ -1515,7 +1515,7 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "Start date must be before end date"
 msgstr ""
 
@@ -1567,7 +1567,7 @@ msgstr ""
 msgid "Take ownership immediately"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs src/ui.rs
 msgid "Text"
 msgstr ""
 
@@ -1628,7 +1628,7 @@ msgstr ""
 msgid "The service has not finished stopping. Try again shortly."
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "The update check timed out. Try again later."
 msgstr ""
 
@@ -1640,7 +1640,7 @@ msgstr ""
 msgid "There are no saved items to export. History is not included."
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "This build is newer than the latest public release."
 msgstr ""
 
@@ -1690,7 +1690,7 @@ msgid_plural "This subcategory will be removed from {count} items. Categories, c
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "This week"
 msgstr ""
 
@@ -1698,7 +1698,7 @@ msgstr ""
 msgid "To"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "To YYYY-MM-DD"
 msgstr ""
 
@@ -1710,7 +1710,7 @@ msgstr ""
 msgid "To clipboard"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "Today"
 msgstr ""
 
@@ -1722,19 +1722,19 @@ msgstr ""
 msgid "Undo in the note editor"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Unknown"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Unpinned only"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Up to date"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 #, rust-format
 msgid "Update available: {version}"
 msgstr ""
@@ -1755,7 +1755,7 @@ msgstr ""
 msgid "Use comments in Library"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "Use dates in YYYY-MM-DD format"
 msgstr ""
 
@@ -1771,7 +1771,7 @@ msgstr ""
 msgid "Uses sensitivity hints supplied by the source application"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 #, rust-format
 msgid "Version {version}"
 msgstr ""
@@ -1780,11 +1780,11 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "View Release"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 msgid "Website"
 msgstr ""
 
@@ -1800,7 +1800,7 @@ msgstr ""
 msgid "YYYY-MM-DD"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 msgid "Yesterday"
 msgstr ""
 
@@ -1853,7 +1853,7 @@ msgstr ""
 msgid "{category} · {subcategory}"
 msgstr ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 #, rust-format
 msgid "{characters} · {words}"
 msgstr ""
@@ -1920,7 +1920,7 @@ msgid_plural "{count} History entries are currently due for permanent deletion."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 #, rust-format
 msgid "{count} character"
 msgid_plural "{count} characters"
@@ -1948,7 +1948,7 @@ msgid_plural "{count} selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui.rs
+#: src/shared_ui.rs
 #, rust-format
 msgid "{count} word"
 msgid_plural "{count} words"
@@ -1975,7 +1975,7 @@ msgstr ""
 msgid "{file}: {error}"
 msgstr ""
 
-#: src/ui.rs
+#: src/date_picker.rs
 #, rust-format
 msgid "{message}. The previous date filter stays active."
 msgstr ""

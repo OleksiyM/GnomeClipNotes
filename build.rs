@@ -35,6 +35,7 @@ fn compile_catalogs(output: &Path) {
 fn main() {
     println!("cargo:rerun-if-changed=data/resources.xml");
     println!("cargo:rerun-if-changed=data/io.github.OleksiyM.GnomeClipNotes.svg");
+    println!("cargo:rerun-if-changed=data/io.github.OleksiyM.GnomeClipNotes.Companion.svg");
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
     let output = out_dir.join("resources.gresource");
     let status = Command::new("glib-compile-resources")
