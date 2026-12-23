@@ -73,27 +73,26 @@ jobs:
           if-no-files-found: error
 
   companion-macos:
-    name: macOS Companion (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [arm64, x86_64]
-    runs-on: macos-26
+    name: macOS Companion (arm64 + x86_64)
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Run CompanionCore tests
-        if: matrix.arch == 'arm64'
         run: swift test --package-path companion-macos
       - name: Install create-dmg
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: brew install create-dmg
-      - name: Build .app and .dmg
-        run: ./companion-macos/scripts/build-macos-app.sh --arch ${{ matrix.arch }} --dmg --output-dir dist
+      - name: Build .app and .dmg for arm64 and x86_64
+        run: |
+          ./companion-macos/scripts/build-macos-app.sh --arch arm64 --dmg --output-dir dist
+          ./companion-macos/scripts/build-macos-app.sh --arch x86_64 --dmg --output-dir dist
+          ls dist/gnome-clip-notes-companion-*-macos-arm64.dmg >/dev/null
+          ls dist/gnome-clip-notes-companion-*-macos-x86_64.dmg >/dev/null
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: gnome-clip-notes-companion-macos-${{ matrix.arch }}
-          path: dist/gnome-clip-notes-companion-*-macos-${{ matrix.arch }}.dmg
+          name: gnome-clip-notes-companion-macos
+          path: dist/gnome-clip-notes-companion-*-macos-*.dmg
           if-no-files-found: error

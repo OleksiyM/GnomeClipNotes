@@ -240,14 +240,10 @@ jobs:
           retention-days: 7
 
   build-macos-companion:
-    name: Build macOS Companion (${{ matrix.arch }})
+    name: Build macOS Companion (arm64 + x86_64)
     needs: guard
     if: github.repository == 'OleksiyM/GnomeClipNotes'
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [arm64, x86_64]
-    runs-on: macos-26
+    runs-on: macos-26-intel
     permissions:
       contents: read
       id-token: write
@@ -262,7 +258,6 @@ jobs:
           persist-credentials: false
 
       - name: Run CompanionCore tests
-        if: matrix.arch == 'arm64'
         run: swift test --package-path companion-macos
 
       - name: Install create-dmg
@@ -270,30 +265,52 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: brew install create-dmg
 
-      - name: Build and package macOS Companion DMG
-        run: ./companion-macos/scripts/build-macos-app.sh --arch ${{ matrix.arch }} --version "${VERSION}" --dmg --output-dir dist
+      - name: Build and package macOS Companion DMGs
+        run: |
+          ./companion-macos/scripts/build-macos-app.sh --arch arm64 --version "${VERSION}" --dmg --output-dir dist
+          ./companion-macos/scripts/build-macos-app.sh --arch x86_64 --version "${VERSION}" --dmg --output-dir dist
 
-      - name: Validate DMG contract
+      - name: Validate DMG contracts
         id: dmg
         run: |
           set -euo pipefail
-          dmg_name="gnome-clip-notes-companion-${VERSION}-macos-${{ matrix.arch }}.dmg"
-          [[ -f "dist/$dmg_name" ]] || {
-            printf 'Packager did not produce required DMG: dist/%s\n' "$dmg_name" >&2
+          arm64_name="gnome-clip-notes-companion-${VERSION}-macos-arm64.dmg"
+          x86_64_name="gnome-clip-notes-companion-${VERSION}-macos-x86_64.dmg"
+          [[ -f "dist/$arm64_name" ]] || {
+            printf 'Packager did not produce required DMG: dist/%s\n' "$arm64_name" >&2
             exit 1
           }
-          printf 'name=%s\n' "$dmg_name" >> "$GITHUB_OUTPUT"
+          [[ -f "dist/$x86_64_name" ]] || {
+            printf 'Packager did not produce required DMG: dist/%s\n' "$x86_64_name" >&2
+            exit 1
+          }
+          printf 'arm64_name=%s\n' "$arm64_name" >> "$GITHUB_OUTPUT"
+          printf 'x86_64_name=%s\n' "$x86_64_name" >> "$GITHUB_OUTPUT"
 
-      - name: Attest DMG provenance
-        id: attest_dmg
+      - name: Attest arm64 DMG provenance
+        id: attest_arm64
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: dist/${{ steps.dmg.outputs.name }}
+          subject-path: dist/${{ steps.dmg.outputs.arm64_name }}
 
-      - name: Preserve local DMG attestation bundle
+      - name: Preserve local arm64 DMG attestation bundle
         env:
-          DMG: ${{ steps.dmg.outputs.name }}
-          BUNDLE_PATH: ${{ steps.attest_dmg.outputs.bundle-path }}
+          DMG: ${{ steps.dmg.outputs.arm64_name }}
+          BUNDLE_PATH: ${{ steps.attest_arm64.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          install -m 0644 "$BUNDLE_PATH" "dist/${DMG}.sigstore.json"
+
+      - name: Attest x86_64 DMG provenance
+        id: attest_x86_64
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/${{ steps.dmg.outputs.x86_64_name }}
+
+      - name: Preserve local x86_64 DMG attestation bundle
+        env:
+          DMG: ${{ steps.dmg.outputs.x86_64_name }}
+          BUNDLE_PATH: ${{ steps.attest_x86_64.outputs.bundle-path }}
         run: |
           set -euo pipefail
           install -m 0644 "$BUNDLE_PATH" "dist/${DMG}.sigstore.json"
@@ -301,10 +318,12 @@ jobs:
       - name: Stage macOS companion release assets
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: release-macos-${{ matrix.arch }}
+          name: release-macos
           path: |
-            dist/${{ steps.dmg.outputs.name }}
-            dist/${{ steps.dmg.outputs.name }}.sigstore.json
+            dist/${{ steps.dmg.outputs.arm64_name }}
+            dist/${{ steps.dmg.outputs.arm64_name }}.sigstore.json
+            dist/${{ steps.dmg.outputs.x86_64_name }}
+            dist/${{ steps.dmg.outputs.x86_64_name }}.sigstore.json
           if-no-files-found: error
           retention-days: 7
 
