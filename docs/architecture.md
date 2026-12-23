@@ -76,8 +76,9 @@ helpers inherit the daemon's active language, and preference changes take effect
 after restarting the app. See [localization contract](translations.md).
 
 GTK requires version 4.12 or newer and libadwaita requires 1.5 or newer. The
-Rust bindings currently track `gtk4` 0.11 and `libadwaita` 0.9. Only the
-`gnome-clip-notes-editor` executable references WebKit. See [preview lifecycle](preview.md).
+Rust bindings currently track `gtk4` 0.11 and `libadwaita` 0.9. The main daemon
+remains WebKit-free; only the `gnome-clip-notes-editor` helper and the optional
+`gnome-clip-notes-companion` executable link WebKit. See [preview lifecycle](preview.md).
 
 The native About dialog displays update status inline. `release_check.rs` uses
 libsoup 3 asynchronously only after an explicit check request, with a fixed
@@ -110,3 +111,18 @@ projected as standard `.md` files in a per-process RAM session directory under
 `$XDG_RUNTIME_DIR/gnome-clip-notes-ide/<pid>/` (falling back to
 `/tmp/gnome-clip-notes-ide-<uid>/<pid>/`) with `0700` directory and `0600` file
 permissions.
+
+The optional standalone Linux desktop companion (`src/bin/gnome-clip-notes-companion/`)
+speaks the same `--bridge` JSONL protocol locally or over SSH and uses its own
+app ID (`io.github.OleksiyM.GnomeClipNotes.Companion`) and configuration
+(`$XDG_CONFIG_HOME/gnome-clip-notes/companion.json`). It reuses shared GTK4/
+libadwaita widgets from `src/shared_ui.rs`, `src/date_picker.rs`, and
+`src/classification_filters.rs` (keeping the main daemon free of WebKit) and
+offers both Native and Full (WebKit HTML) preview modes.
+
+The optional macOS desktop companion (`companion-macos/`) is a zero-dependency
+SwiftPM + SwiftUI + WKWebView app speaking the same `--bridge` JSONL protocol
+over `/usr/bin/ssh` (or locally). It uses a built-in inert GFM-to-HTML renderer
+with strict CSP and disabled JavaScript, adds a Menu Bar icon (`NSStatusItem`)
+that hides the Dock icon when closed, and manages **Launch at login** via a
+per-user `~/Library/LaunchAgents/` plist.

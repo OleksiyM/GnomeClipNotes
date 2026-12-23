@@ -127,6 +127,36 @@
         <p id="enable-command-status" class="copy-feedback" role="status" aria-live="polite"></p>
         <p>You can return to this page after login. Opening Library alone does not enable the Shell extension.</p>
       </aside>
+      <aside class="activation-note" aria-label="Optional Linux desktop companion">
+        <h3 class="companion-heading"><img src="assets/companion-icon.svg" width="28" height="28" alt="">Optional: Linux desktop companion</h3>
+        <p>Lightweight native GTK4/libadwaita notes client for browsing, searching, filtering, creating, and editing your saved notes locally or over SSH via <code>gnome-clip-notes --bridge</code>. Installed separately from the main app and GNOME Shell extension, with a system tray icon, optional Launch at login, and both Native and Full (WebKit) preview modes.</p>
+        <div class="command-block">
+          <div class="command-toolbar"><span>Terminal</span>
+            <button class="copy-command" type="button" data-copy="companion-command" aria-label="Copy Companion command" title="Copy Companion command" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="copy-icon"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g><path class="copied-icon" d="m5 12 4 4L19 6"/></svg>
+              <span>Copy</span>
+            </button>
+          </div>
+          <pre><code id="companion-command">curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install-companion.sh | bash</code></pre>
+        </div>
+        <p id="companion-command-status" class="copy-feedback" role="status" aria-live="polite"></p>
+        <p class="status">Separate archive (<code>gnome-clip-notes-companion-*.tar.gz</code>) with SHA-256 and provenance verification. See the <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/docs/installation.md#linux-desktop-companion-optional">Companion install guide</a> or <a href="https://github.com/OleksiyM/GnomeClipNotes/releases">Release downloads</a>.</p>
+      </aside>
+      <aside class="activation-note" aria-label="Optional macOS companion">
+        <h3 class="companion-heading"><img src="assets/companion-icon.svg" width="28" height="28" alt="">Optional: macOS companion (.dmg)</h3>
+        <p>Native <strong>SwiftUI + WKWebView</strong> client for macOS 14+ (Apple Silicon and Intel) to browse, search, filter, create, and edit saved notes over SSH via <code>gnome-clip-notes --bridge</code>. Includes a Menu Bar icon, optional Launch at login, and safe inert Markdown preview.</p>
+        <div class="command-block">
+          <div class="command-toolbar"><span>Terminal (macOS)</span>
+            <button class="copy-command" type="button" data-copy="macos-companion-command" aria-label="Copy macOS Companion command" title="Copy macOS Companion command" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="copy-icon"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g><path class="copied-icon" d="m5 12 4 4L19 6"/></svg>
+              <span>Copy</span>
+            </button>
+          </div>
+          <pre><code id="macos-companion-command">curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install-companion-macos.sh | bash</code></pre>
+        </div>
+        <p id="macos-companion-command-status" class="copy-feedback" role="status" aria-live="polite"></p>
+        <p class="status">Verifies SHA-256 (and optional provenance), installs to <strong>/Applications</strong>, and clears <code>com.apple.quarantine</code> on the ad-hoc signed build. Manual downloads: <a href="https://github.com/OleksiyM/GnomeClipNotes/releases">Release downloads</a> · <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/docs/installation.md#macos-companion-optional">macOS install guide</a> · <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/companion-macos/README.md">source build</a>.</p>
+      </aside>
       <aside class="activation-note" aria-label="Optional IDE companion">
         <h3>Optional: IDE companion extension (.vsix)</h3>
         <p>Browse, create, search, organize, and edit saved notes as local <code>.md</code> files in <strong>Antigravity IDE</strong>, <strong>VSCodium</strong>, or <strong>VS Code</strong> with AI-agent support and conflict-safe sync via <code>gnome-clip-notes --bridge</code>.</p>

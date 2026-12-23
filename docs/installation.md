@@ -236,6 +236,153 @@ binding with consent. Settings → Shortcuts also offers Resolve. Super+M and ot
 calendar bindings remain. The installer never changes GNOME shortcuts; an accepted
 calendar change persists after uninstall.
 
+## Linux desktop companion (optional)
+
+**GnomeClipNotes Companion** (`gnome-clip-notes-companion`) is a standalone
+GTK4/libadwaita notes client that connects locally or over SSH to
+`gnome-clip-notes --bridge`. It ships in its own release archive
+(`gnome-clip-notes-companion-<VERSION>-<ARCH>.tar.gz`) and never touches
+`~/Applications/GnomeClipNotes`, the GNOME Shell extension, `data.db`, or main
+`settings.json`.
+
+### Runtime dependencies
+
+- **Fedora:** `gtk4`, `libadwaita`, `libsoup3`, `webkitgtk6.0`, `openssh-clients`
+- **Ubuntu:** `libgtk-4-1`, `libadwaita-1-0`, `libsoup-3.0-0`, `libwebkitgtk-6.0-4`, `openssh-client`
+
+### Standalone install and update
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install-companion.sh | bash
+```
+
+Supported flags:
+
+- `--version vX.Y.Z` — install a specific stable release tag instead of the latest release.
+- `--require-provenance` — require `gh attestation verify` with full SLSA provenance flags.
+- `-h`, `--help` — show usage.
+
+The binary installs to `~/Applications/GnomeClipNotesCompanion` by default;
+override it with `GNOME_CLIP_NOTES_COMPANION_APP_DIR`. The script also honors
+`XDG_DATA_HOME` and `XDG_CONFIG_HOME`, installs the desktop launcher and icon
+(`io.github.OleksiyM.GnomeClipNotes.Companion`), and refreshes desktop/icon caches
+when the tools are available.
+
+### Uninstall
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/uninstall-companion.sh | bash
+```
+
+Pass `--purge` to also remove Companion configuration
+(`$XDG_CONFIG_HOME/gnome-clip-notes/companion.json` and legacy `client.json`).
+The Companion autostart entry (`$XDG_CONFIG_HOME/autostart/io.github.OleksiyM.GnomeClipNotes.Companion.desktop`)
+is always removed during uninstall. Main `settings.json`, `data.db`, notes, and
+backups are always preserved.
+
+### System tray icon and launch at login
+
+- **Show tray icon** (on by default in **Settings…**) registers a StatusNotifierItem
+  icon with **Open**, **Create Note**, **Settings…**, **About**, and **Quit**
+  (supported on desktops with an AppIndicator / StatusNotifierItem host, such as
+  Ubuntu 26.04 or Fedora 44 with the AppIndicator extension). Closing the window
+  hides it to the tray only while a tray host is active.
+- **Launch at login** writes
+  `$XDG_CONFIG_HOME/autostart/io.github.OleksiyM.GnomeClipNotes.Companion.desktop`
+  (passing `--hidden` when the tray icon is enabled; if no tray host appears
+  within a few seconds, the window opens normally so it is never stranded hidden).
+- Use `--hidden` to start in the tray or `--toggle` to show/hide a running
+  single-instance companion from a shortcut. Launching with explicit `--local` or
+  `--ssh` flags stays independent (`NON_UNIQUE`).
+
+### Manual archive installation and launch
+
+Download `gnome-clip-notes-companion-<VERSION>-<ARCH>.tar.gz`, `SHA256SUMS`, and
+(optionally) the `.sigstore.json` attestation bundle from
+[GitHub Releases](https://github.com/OleksiyM/GnomeClipNotes/releases), verify the
+checksum with `sha256sum --check --ignore-missing SHA256SUMS`, extract with
+`tar -xzf`, copy `target/release/gnome-clip-notes-companion` to your chosen
+directory, and register the desktop entry with
+`gnome-clip-notes-companion --install-desktop` (or install
+`data/io.github.OleksiyM.GnomeClipNotes.Companion.desktop.in` and `.svg`).
+
+Launch **GnomeClipNotes Companion** from your application menu, or run:
+
+```sh
+~/Applications/GnomeClipNotesCompanion/gnome-clip-notes-companion --local
+~/Applications/GnomeClipNotesCompanion/gnome-clip-notes-companion --ssh user@host
+```
+
+Use `--bridge-path` or `--remote-bridge-path` if `gnome-clip-notes` is not in a
+default lookup path.
+
+## macOS companion (optional)
+
+**GnomeClipNotes Companion for macOS** is a standalone native **SwiftUI + WKWebView**
+client (zero external Swift dependencies) that connects to your Linux hub over SSH
+using the existing `gnome-clip-notes --bridge` JSONL protocol.
+
+### Requirements
+
+- **macOS 14 (Sonoma)** or newer (Apple Silicon `arm64` or Intel `x86_64`).
+- Passwordless SSH key access (`BatchMode=yes`) to a Linux machine running
+  `gnome-clip-notes` `1.7.0+`.
+
+### One-line install and uninstall
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install-companion-macos.sh | bash
+```
+
+The installer detects `arm64` / `x86_64`, verifies `SHA256SUMS` (and optional or
+`--require-provenance` GitHub attestation), mounts the DMG, installs
+**GnomeClipNotes Companion.app** into `/Applications` (or `~/Applications`,
+overridable with `GNOME_CLIP_NOTES_COMPANION_APP_DIR`), and clears
+`com.apple.quarantine` on the ad-hoc signed bundle. Supports `--version vX.Y.Z`
+and `--require-provenance`.
+
+Uninstall (removes the app bundle and LaunchAgent plist; add `--purge` to also
+delete `~/Library/Application Support/GnomeClipNotesCompanion`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/uninstall-companion-macos.sh | bash
+```
+
+### Manual DMG install
+
+1. Download the matching DMG from
+   [GitHub Releases](https://github.com/OleksiyM/GnomeClipNotes/releases):
+   - Apple Silicon: `gnome-clip-notes-companion-<VERSION>-macos-arm64.dmg`
+   - Intel: `gnome-clip-notes-companion-<VERSION>-macos-x86_64.dmg`
+2. Optionally verify `SHA256SUMS` (`sha256sum --check --ignore-missing SHA256SUMS`
+   or `shasum -a 256 -c`) and its `.sigstore.json` attestation bundle with
+   `gh attestation verify`.
+3. Open the DMG and drag **GnomeClipNotes Companion.app** into `/Applications`.
+4. Release DMGs are ad-hoc signed without Apple Developer ID notarization. If
+   macOS Gatekeeper blocks the first launch, clear the quarantine attribute:
+
+   ```sh
+   xattr -dr com.apple.quarantine "/Applications/GnomeClipNotes Companion.app"
+   ```
+
+### Menu bar, launch at login, and settings
+
+- Configuration is stored at
+  `~/Library/Application Support/GnomeClipNotesCompanion/companion.json`
+  (`0700` directory, `0600` file).
+- **Show icon in menu bar** (on by default) adds a Menu Bar icon with **Open**,
+  **Create Note**, **Settings…**, **About**, and **Quit**. Closing the window
+  hides both the window and Dock icon while keeping the SSH connection active.
+- **Launch at login** writes a standard per-user LaunchAgent at
+  `~/Library/LaunchAgents/io.github.OleksiyM.GnomeClipNotes.Companion.plist`
+  (managed under *System Settings → General → Login Items*).
+
+### Building from source
+
+No full Xcode is required — Apple Command Line Tools (`xcode-select --install`)
+are enough to run `swift test` and build `.app`/`.dmg` bundles for `arm64` or
+`x86_64`. See [companion-macos/README.md](../companion-macos/README.md).
+
 ## IDE companion extension (optional)
 
 Starting with `1.6.0`, each release also publishes `gnome-clip-notes-ide-<VERSION>.vsix`

@@ -55,12 +55,12 @@ Details: [architecture](docs/architecture.md), [preview decisions](docs/preview.
 | --- | --- | --- |
 | Capture/paste/overlay/keys | `extension/extension.js`, `extension/clipboardFormats.js`, `extension/datePicker.js`; D-Bus in `src/lib.rs` | [Privacy](docs/privacy.md), [interface](docs/interface.md) |
 | Data/retention/sources/settings | `src/store.rs`, `src/classification.rs`, `src/model.rs`, `src/preferences.rs` | [Architecture](docs/architecture.md), [privacy](docs/privacy.md) |
-| Library/Native editor/selection | `src/ui.rs`, `src/library_{selection,actions,items}.rs`, `src/classification_{ui,filters,preferences}.rs`, `src/item_shortcuts.rs`, `src/date_picker.rs`, `src/style.css` | [Interface](docs/interface.md) |
+| Library/Native editor/selection | `src/ui.rs`, `src/shared_ui.rs`, `src/library_{selection,actions,items}.rs`, `src/classification_{ui,filters,preferences}.rs`, `src/item_shortcuts.rs`, `src/date_picker.rs`, `src/style.css` | [Interface](docs/interface.md) |
 | Full editor/rendering | `src/editor_process.rs`, `src/bin/gnome-clip-notes-editor.rs`, `src/preview_{native,html,webkit}.rs` | [Preview](docs/preview.md) |
-| Headless bridge/companions | `src/bridge.rs`, `companion-ide/`, `companion-skill/` | [Architecture](docs/architecture.md), [interface](docs/interface.md) |
+| Headless bridge/companions | `src/bridge.rs`, `src/bin/gnome-clip-notes-companion/`, `companion-macos/`, `companion-ide/`, `companion-skill/` | [Architecture](docs/architecture.md), [interface](docs/interface.md) |
 | Export/cleanup | `src/export.rs`, `src/export_ui.rs`, revision triggers in `src/store.rs` | [Export](docs/export.md) |
 | Languages/update check | `src/i18n.rs`, `po/`, `scripts/translations.py`; `src/release_check.rs` | [Translations](docs/translations.md), [privacy](docs/privacy.md) |
-| Install/package/release/site | Standard `install.sh` / `uninstall.sh`; Guided `guided-install.sh`, `scripts/install-release.py`; `scripts/package-release.py`, `.github/workflows/`, `site/` | [Distribution](docs/distribution.md), [installation](docs/installation.md), [site](site/README.md) |
+| Install/package/release/site | Standard `install.sh` / `uninstall.sh`; Guided `guided-install.sh`, `scripts/install-release.py`; Companion `install-companion.sh` / `uninstall-companion.sh`, `scripts/package-companion.py`; macOS Companion `install-companion-macos.sh` / `uninstall-companion-macos.sh`; `scripts/package-release.py`, `.github/workflows/`, `site/` | [Distribution](docs/distribution.md), [installation](docs/installation.md), [site](site/README.md) |
 
 Use the existing command/store path rather than implementing shared behavior
 independently in both UIs. Delegate bounded work when useful; retain integration review.
@@ -163,8 +163,12 @@ never private notes. Use meaningful commit subjects for generated release notes.
 
 Each `gnome-clip-notes-VERSION-ARCH.tar.gz` includes both binaries and extension;
 `release.json` records exact platform. No separate Shell extension ZIP or universal Linux
-binary claim; the optional IDE companion is published separately as
-`gnome-clip-notes-ide-VERSION.vsix`. SHA256 is mandatory; provenance uses capable `gh` automatically.
+binary claim; the optional Linux desktop companion is published separately as
+`gnome-clip-notes-companion-VERSION-ARCH.tar.gz`, the optional macOS companion is
+published separately as `gnome-clip-notes-companion-VERSION-macos-arm64.dmg` and
+`gnome-clip-notes-companion-VERSION-macos-x86_64.dmg`, and the optional IDE companion is
+published separately as `gnome-clip-notes-ide-VERSION.vsix`. SHA256 is mandatory;
+provenance uses capable `gh` automatically.
 Standard explicitly skips missing/old gh; Guided refuses old gh and skips missing gh.
 `--require-provenance` makes verification mandatory in either path;
 failed verification never downgrades. Discuss changes to install/update behavior first.

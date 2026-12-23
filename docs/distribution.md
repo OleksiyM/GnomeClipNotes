@@ -11,6 +11,29 @@ missing/old gh is explicitly skipped unless required. A failed verification stop
 Installation/removal leave user data alone unless uninstall explicitly receives
 `--purge`. A Guided receipt blocks Standard to avoid corrupting ownership records.
 
+**GnomeClipNotes Companion** is packaged and distributed separately as
+`gnome-clip-notes-companion-VERSION-ARCH.tar.gz` via `scripts/package-companion.py`
+(invoked alongside `scripts/package-release.py` by `scripts/build-package.sh`). Its
+standalone `install-companion.sh` / `uninstall-companion.sh` scripts follow the same
+SHA-256 and optional/required `gh attestation verify` contract, install under
+`~/Applications/GnomeClipNotesCompanion` (overridable with
+`GNOME_CLIP_NOTES_COMPANION_APP_DIR`), and never touch the main application,
+extension, database, or `settings.json` (even with `--purge`, which removes only
+`companion.json` and legacy `client.json`).
+
+The optional macOS desktop companion (`companion-macos/`) is built on `macos-26`
+for `arm64` and `x86_64` via `companion-macos/scripts/build-macos-app.sh` and
+published separately as `gnome-clip-notes-companion-VERSION-macos-arm64.dmg` and
+`gnome-clip-notes-companion-VERSION-macos-x86_64.dmg`. Binaries keep `minos 14.0`
+while stamping the actual build SDK via `vtool` (enabling native Liquid Glass
+styling on macOS 26/27). Bundles are ad-hoc signed without Apple Developer ID
+notarization; both DMGs are attested in `release.yml` and listed in `SHA256SUMS`.
+Standalone Bash 3.2-compatible `install-companion-macos.sh` /
+`uninstall-companion-macos.sh` scripts verify SHA-256 (and optional/required
+`gh attestation verify`), install `.app` into `/Applications` (or
+`~/Applications` / `GNOME_CLIP_NOTES_COMPANION_APP_DIR`), and clear
+`com.apple.quarantine` after verification.
+
 The remaining transaction/consent/recovery contract below belongs to **Guided**:
 `guided-install.sh` and the packaged `scripts/install-release.py`. Do not impose
 all of it on Standard or let the two methods silently overwrite one another.

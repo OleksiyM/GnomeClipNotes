@@ -109,11 +109,17 @@ jobs:
         run: |
           set -euo pipefail
           archive="gnome-clip-notes-${VERSION}-${GCN_PACKAGE_ARCH}.tar.gz"
+          companion_archive="gnome-clip-notes-companion-${VERSION}-${GCN_PACKAGE_ARCH}.tar.gz"
           [[ -f "dist/$archive" ]] || {
             printf 'Packager did not produce required archive: dist/%s\n' "$archive" >&2
             exit 1
           }
+          [[ -f "dist/$companion_archive" ]] || {
+            printf 'Packager did not produce required companion archive: dist/%s\n' "$companion_archive" >&2
+            exit 1
+          }
           printf 'name=%s\n' "$archive" >> "$GITHUB_OUTPUT"
+          printf 'companion_name=%s\n' "$companion_archive" >> "$GITHUB_OUTPUT"
 
       - name: Attest archive provenance
         id: attest
@@ -129,6 +135,20 @@ jobs:
           set -euo pipefail
           install -m 0644 "$BUNDLE_PATH" "dist/${ARCHIVE}.sigstore.json"
 
+      - name: Attest companion archive provenance
+        id: attest_companion
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/${{ steps.archive.outputs.companion_name }}
+
+      - name: Preserve local companion attestation bundle
+        env:
+          ARCHIVE: ${{ steps.archive.outputs.companion_name }}
+          BUNDLE_PATH: ${{ steps.attest_companion.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          install -m 0644 "$BUNDLE_PATH" "dist/${ARCHIVE}.sigstore.json"
+
       - name: Stage release assets
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -136,6 +156,8 @@ jobs:
           path: |
             dist/${{ steps.archive.outputs.name }}
             dist/${{ steps.archive.outputs.name }}.sigstore.json
+            dist/${{ steps.archive.outputs.companion_name }}
+            dist/${{ steps.archive.outputs.companion_name }}.sigstore.json
           if-no-files-found: error
           retention-days: 7
 
@@ -217,9 +239,78 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  build-macos-companion:
+    name: Build macOS Companion (${{ matrix.arch }})
+    needs: guard
+    if: github.repository == 'OleksiyM/GnomeClipNotes'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x86_64]
+    runs-on: macos-26
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      - name: Check out the tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run CompanionCore tests
+        if: matrix.arch == 'arm64'
+        run: swift test --package-path companion-macos
+
+      - name: Install create-dmg
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install create-dmg
+
+      - name: Build and package macOS Companion DMG
+        run: ./companion-macos/scripts/build-macos-app.sh --arch ${{ matrix.arch }} --version "${VERSION}" --dmg --output-dir dist
+
+      - name: Validate DMG contract
+        id: dmg
+        run: |
+          set -euo pipefail
+          dmg_name="gnome-clip-notes-companion-${VERSION}-macos-${{ matrix.arch }}.dmg"
+          [[ -f "dist/$dmg_name" ]] || {
+            printf 'Packager did not produce required DMG: dist/%s\n' "$dmg_name" >&2
+            exit 1
+          }
+          printf 'name=%s\n' "$dmg_name" >> "$GITHUB_OUTPUT"
+
+      - name: Attest DMG provenance
+        id: attest_dmg
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/${{ steps.dmg.outputs.name }}
+
+      - name: Preserve local DMG attestation bundle
+        env:
+          DMG: ${{ steps.dmg.outputs.name }}
+          BUNDLE_PATH: ${{ steps.attest_dmg.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          install -m 0644 "$BUNDLE_PATH" "dist/${DMG}.sigstore.json"
+
+      - name: Stage macOS companion release assets
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: |
+            dist/${{ steps.dmg.outputs.name }}
+            dist/${{ steps.dmg.outputs.name }}.sigstore.json
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: Publish release
-    needs: [guard, build, build-ide-extension]
+    needs: [guard, build, build-ide-extension, build-macos-companion]
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.guard.outputs.version }}
@@ -250,6 +341,10 @@ jobs:
           archives=(
             "gnome-clip-notes-${VERSION}-aarch64.tar.gz"
             "gnome-clip-notes-${VERSION}-x86_64.tar.gz"
+            "gnome-clip-notes-companion-${VERSION}-aarch64.tar.gz"
+            "gnome-clip-notes-companion-${VERSION}-x86_64.tar.gz"
+            "gnome-clip-notes-companion-${VERSION}-macos-arm64.dmg"
+            "gnome-clip-notes-companion-${VERSION}-macos-x86_64.dmg"
             "gnome-clip-notes-ide-${VERSION}.vsix"
           )
           for archive in "${archives[@]}"; do
@@ -259,8 +354,8 @@ jobs:
             }
           done
           mapfile -t staged < <(find . -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort)
-          [[ ${#staged[@]} -eq 6 ]] || {
-            printf 'Expected three release assets and three attestation bundles, found %s files\n' "${#staged[@]}" >&2
+          [[ ${#staged[@]} -eq 14 ]] || {
+            printf 'Expected seven release assets and seven attestation bundles, found %s files\n' "${#staged[@]}" >&2
             exit 1
           }
           sha256sum -- "${archives[@]}" > SHA256SUMS

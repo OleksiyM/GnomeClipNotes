@@ -128,6 +128,52 @@ See the [installation guide](docs/installation.md#requirements-and-verification)
 for compatibility evidence and archive limits. ARM64 desktop support remains
 experimental.
 
+### Linux desktop companion (optional)
+
+For a lightweight native GTK4/libadwaita client to browse, search, filter, create,
+and edit saved notes locally or over SSH (via `gnome-clip-notes --bridge`) without
+installing the main clipboard service or Shell extension, use the standalone
+Companion installer:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install-companion.sh | bash
+```
+
+Uninstall (keeping Companion settings; add `--purge` to remove only `companion.json`
+and `client.json`, never main app settings or notes):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/uninstall-companion.sh | bash
+```
+
+See [Linux desktop companion installation](docs/installation.md#linux-desktop-companion-optional)
+for runtime dependencies, SSH setup, and manual archive installation.
+
+### macOS companion (optional)
+
+For a lightweight native **SwiftUI + WKWebView** client on **macOS 14+** (Apple
+Silicon and Intel) to browse, search, filter, create, and edit saved notes over
+SSH via `gnome-clip-notes --bridge`, install the latest release DMG with:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install-companion-macos.sh | bash
+```
+
+The installer verifies SHA-256 (and optional/required GitHub provenance), copies
+`GnomeClipNotes Companion.app` into `/Applications` (or `~/Applications` if
+unwritable), and clears `com.apple.quarantine` on the ad-hoc signed bundle.
+Uninstall (add `--purge` to also remove saved settings):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/uninstall-companion-macos.sh | bash
+```
+
+Manual DMG downloads (`gnome-clip-notes-companion-<VERSION>-macos-arm64.dmg` /
+`x86_64.dmg`) are on [GitHub Releases](https://github.com/OleksiyM/GnomeClipNotes/releases).
+See [macOS companion installation](docs/installation.md#macos-companion-optional)
+and [companion-macos/README.md](companion-macos/README.md) for SSH setup and
+building from source with Apple Command Line Tools.
+
 ### IDE companion (optional)
 
 To browse and edit saved notes in **Antigravity IDE**, **VSCodium**, or **VS Code**,
