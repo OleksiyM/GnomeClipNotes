@@ -21,4 +21,7 @@ __pycache__/
 /companion-ide/node_modules/
 /companion-ide/out/
 /companion-ide/*.vsix
+/companion-macos/.build/
+/companion-macos/dist/
+/companion-macos/.swiftpm/
 
