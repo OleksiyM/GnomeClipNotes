@@ -43,16 +43,19 @@ Plain text and Markdown, stored locally. No account, cloud storage or
 synchronization service. Images, files and raw HTML storage remain outside the
 current scope. Settings → Shortcuts lists the available bindings and alternatives.
 
-**What's new in 1.7.0:** The optional **IDE companion extension** (`companion-ide/`,
-`.vsix`) now includes built-in **SSH transport mode** (`gnomeClipNotes.connectionMode = "ssh"`
-with `sshHost`) for editing notes from another machine such as macOS without wrapper scripts,
-plus **New Note** (deferred local RAM drafts saved to `Notes` on first non-empty save), live
-**Search Notes**, **Rename Note**, and **Move Note to Folder...**, backed by `create_item`,
-`rename_item`, `move_item`, `search_items`, `list_filters`, and `list_items` pagination in
-`gnome-clip-notes --bridge`.
+**What's new in 1.8.0:** Two new standalone desktop companion apps connect locally or over
+SSH via `gnome-clip-notes --bridge` without touching your main clipboard service or database:
+the **Linux desktop companion** (`gnome-clip-notes-companion`, GTK4/libadwaita with Native and
+Full WebKit previews, full filters, system tray icon, and Launch at login) and the **macOS
+companion** (`companion-macos/`, native SwiftUI + WKWebView for macOS 14+ Apple Silicon &
+Intel with Menu Bar icon, Launch at login, and inert GFM Markdown preview), both with
+dedicated packages and one-line installers. Also adds the portable **AI agent skill**
+(`companion-skill/`) for Antigravity, Codex, Claude Code, and OpenClaw.
 
 <details>
-<summary><strong>Earlier release highlights (1.1.0 – 1.6.1)</strong></summary>
+<summary><strong>Earlier release highlights (1.1.0 – 1.7.0)</strong></summary>
+
+- **1.7.0:** Built-in **SSH transport mode** (`gnomeClipNotes.connectionMode = "ssh"` with `sshHost`), **New Note** (deferred local RAM drafts saved to `Notes` on first non-empty save), live **Search Notes**, **Rename Note**, and **Move Note to Folder...** in the IDE companion extension, backed by `create_item`, `rename_item`, `move_item`, `search_items`, `list_filters`, and `list_items` pagination in `gnome-clip-notes --bridge`.
 
 - **1.6.1:** Pin indicators in the IDE **Notes & Folders** tree, lazy hover metadata cards (`read_item_details` with character/word counts and live `settings.json` category/comment gating), resilient `bridgePath` lookup (`~/`, `PATH`, `~/Applications/GnomeClipNotes/`, `~/.local/bin/`), and leaner `.vsix` packaging.
 - **1.6.0:** Headless JSONL bridge (`gnome-clip-notes --bridge`) with `NotifyChanged` / `Changed` D-Bus sync and optimistic revision checks, plus the optional TypeScript **IDE companion extension** (`companion-ide/`) projecting notes as `0700`/`0600` RAM `.md` files with dual save triggers and side-by-side `CONFLICT` diffs.

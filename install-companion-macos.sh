@@ -15,11 +15,11 @@ gcn_companion_macos_install() (
     while (($#)); do
         case "$1" in
             --version)
-                [[ $# -ge 2 ]] || fail '--version needs a tag such as v1.7.0'
+                [[ $# -ge 2 ]] || fail '--version needs a tag such as v1.8.0'
                 tag=$2; shift 2 ;;
             --require-provenance) require_provenance=yes; shift ;;
             -h|--help)
-                printf '%s\n' 'macOS Companion install/update: bash install-companion-macos.sh [--version v1.7.0] [--require-provenance]' \
+                printf '%s\n' 'macOS Companion install/update: bash install-companion-macos.sh [--version v1.8.0] [--require-provenance]' \
                     'Downloads the matching DMG, verifies SHA-256 (and optional/required GitHub provenance),' \
                     'installs GnomeClipNotes Companion.app to /Applications (or ~/Applications if unwritable),' \
                     'and clears com.apple.quarantine on the ad-hoc signed bundle.' \
@@ -64,7 +64,7 @@ gcn_companion_macos_install() (
         [[ $latest == "https://github.com/$repo/releases/tag/"* ]] || fail 'No stable release found.'
         tag=${latest##*/}
     fi
-    [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail 'Expected a stable tag such as v1.7.0.'
+    [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail 'Expected a stable tag such as v1.8.0.'
 
     archive="gnome-clip-notes-companion-${tag#v}-macos-${arch}.dmg"
     url="https://github.com/$repo/releases/download/$tag"

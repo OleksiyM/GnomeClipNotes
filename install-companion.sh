@@ -17,11 +17,11 @@ gcn_companion_install() (
     while (($#)); do
         case "$1" in
             --version)
-                [[ $# -ge 2 ]] || fail '--version needs a tag such as v1.7.0'
+                [[ $# -ge 2 ]] || fail '--version needs a tag such as v1.8.0'
                 tag=$2; shift 2 ;;
             --require-provenance) require_provenance=yes; shift ;;
             -h|--help)
-                printf '%s\n' 'Companion install/update: bash install-companion.sh [--version v1.7.0] [--require-provenance]' \
+                printf '%s\n' 'Companion install/update: bash install-companion.sh [--version v1.8.0] [--require-provenance]' \
                     'Installs GnomeClipNotes Companion separately from the main app and Shell extension.' \
                     'Installs in ~/Applications/GnomeClipNotesCompanion; GNOME_CLIP_NOTES_COMPANION_APP_DIR overrides that path.' \
                     'Does not touch ~/Applications/GnomeClipNotes, the Shell extension, data.db, or settings.json.'
@@ -51,7 +51,7 @@ gcn_companion_install() (
         [[ $latest == "https://github.com/$repo/releases/tag/"* ]] || fail 'No stable release found.'
         tag=${latest##*/}
     fi
-    [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail 'Expected a stable tag such as v1.7.0.'
+    [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail 'Expected a stable tag such as v1.8.0.'
     package="gnome-clip-notes-companion-${tag#v}-$arch"
     archive="$package.tar.gz"
     url="https://github.com/$repo/releases/download/$tag"

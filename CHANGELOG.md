@@ -3,6 +3,34 @@
 Release availability and publication dates are recorded in
 [GitHub Releases](https://github.com/OleksiyM/GnomeClipNotes/releases).
 
+## 1.8.0 — 2026-12-23
+
+### Linux Desktop Companion
+
+- **Standalone GTK4/libadwaita client (`gnome-clip-notes-companion`):** Browse, search, filter, create, edit, rename, and organize saved notes locally or over SSH via `gnome-clip-notes --bridge` without installing the main clipboard service or GNOME Shell extension.
+- **Shared UI extraction (`src/shared_ui.rs`, `src/date_picker.rs`):** Reuses editor workspace, item details dialog, filter popover, date picker, and About dialog styling across the main Library and Companion while keeping the main daemon WebKit-free.
+- **Preview & note safety:** Switch between lightweight **Native** and rich **Full (WebKit HTML)** previews; includes unsaved-change guards, `CONFLICT` resolution dialogs, and safe **Move to Trash** (hiding `Trash` from the global **All Notes** view without adding a destructive delete method to `--bridge`).
+- **System tray icon & Launch at login:** Added a zero-dependency StatusNotifierItem + DBusMenu tray icon (`Open`, `Create Note`, `Settings…`, `About`, `Quit`) with safe close-to-tray when a tray host is active, single-instance `--hidden` / `--toggle` flags, and per-user XDG autostart (`$XDG_CONFIG_HOME/autostart/io.github.OleksiyM.GnomeClipNotes.Companion.desktop`).
+- **Balanced layout:** Dedicated **New Note** button in the content header next to the sidebar toggle, unified **Settings…** dialog, full Filters popover (kind, date range, pinned, source, categories/comments), and footer matching-note count.
+
+### macOS Desktop Companion
+
+- **Native SwiftUI + WKWebView client (`companion-macos/`):** Zero-dependency SwiftPM app for **macOS 14+ (Apple Silicon `arm64` and Intel `x86_64`)** connecting to your Linux hub over SSH via `gnome-clip-notes --bridge`. Compiles with Apple Command Line Tools alone (no full Xcode required).
+- **Apple Notes-inspired interface:** Clean `NavigationSplitView`, proportional `SF Pro Text` editor, keyboard Up/Down note navigation, pagination across all notes with accurate folder totals, green/orange/red connection indicator, Filters popover, dirty guards, `CONFLICT` resolution, safe **Move to Trash**, and manual update checks.
+- **Inert Markdown preview:** Zero-dependency GFM-to-HTML renderer with strict CSP (`default-src 'none'`, `img-src 'none'`, JS disabled in `WKWebView`), escaped raw HTML, tables, tasklists, code fences, blockquotes, and native light/dark styling.
+- **Menu Bar icon & Launch at login:** Shows a Menu Bar item (`Open`, `Create Note`, `Settings…`, `About`, `Quit`), hides the Dock icon when closed to the Menu Bar, and manages a per-user LaunchAgent plist (`~/Library/LaunchAgents/io.github.OleksiyM.GnomeClipNotes.Companion.plist`).
+- **Packaging & tests:** Builds `.app` and `.dmg` bundles for `arm64` and `x86_64` while keeping `minos 14.0` and stamping the real build SDK via `vtool` to enable macOS 26/27 Liquid Glass styling; includes 17 Swift Testing unit tests in `CompanionCoreTests`.
+
+### AI Agent Skill
+
+- Added the portable `companion-skill/` (`SKILL.md`) package and setup guide for AI agents (**Antigravity**, **Codex**, **Claude Code**, **OpenClaw**) using `gnome-clip-notes --bridge` locally or over SSH.
+
+### Packaging, Installers & CI
+
+- **Linux Companion packaging & installer:** Added `scripts/package-companion.py` (`gnome-clip-notes-companion-<VERSION>-<ARCH>.tar.gz`), `install-companion.sh`, `uninstall-companion.sh` (removes Companion autostart while keeping main app data/settings), and `tests/test_companion_release.py`.
+- **macOS Companion installer:** Added Bash 3.2-compatible `install-companion-macos.sh` / `uninstall-companion-macos.sh` with SHA-256 verification, optional/required GitHub provenance, DMG mounting, `com.apple.quarantine` removal, and `tests/test_companion_macos_release.py`.
+- **CI, release workflows, docs & website:** Updated `.github/workflows/build.yml` and `.github/workflows/release.yml` to test, build, and attest all 7 release assets (using a single `macos-26-intel` job for both `arm64` and `x86_64` DMGs), and updated `README.md`, `AGENTS.md`, `docs/`, and the project website.
+
 ## 1.7.0 — 2026-11-30
 
 ### IDE Companion & Headless Bridge

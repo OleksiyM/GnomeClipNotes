@@ -275,7 +275,7 @@ public final class AppModel: ObservableObject {
     }
 
     public var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.7.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.8.0"
     }
 
     // MARK: - Lifecycle & connection
