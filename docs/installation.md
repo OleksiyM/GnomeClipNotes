@@ -1,27 +1,20 @@
 # Installation
 
-## Choose your path
+## Installation method
 
-Both paths install the same application, Full preview helper and GNOME Shell
-extension. These are installation methods, not different editions of the app.
+**Standard** (`install.sh` / `uninstall.sh`) is the recommended installation and
+update path. It installs the application, Full preview helper, and GNOME Shell
+extension using standalone Bash scripts with SHA-256 and optional/required
+GitHub provenance verification — no Python, no automatic system package changes,
+and no platform allowlist.
 
-| | Standard — recommended | Guided |
-| --- | --- | --- |
-| Entry point | `install.sh` | `guided-install.sh` |
-| Best for | You manage dependencies and close the app yourself | You want help with dependencies and coordinated updates |
-| Implementation | Standalone Bash; no Python | Bash bootstrap and packaged Python helper |
-| System packages | Never installed by the script | Offered with separate consent on listed systems |
-| Closing editors/service | Your responsibility | Refuses open editors, then requests safe service shutdown |
-| Recovery of program files | None; fix the error and rerun | One previous owned-file snapshot |
-| Uninstall | Standalone `uninstall.sh` | Installed `install-release.py --uninstall` |
-
-Use the same method for updates. To switch, uninstall with the previous method
-first, **without purging data**. Standard refuses an existing Guided receipt rather
-than leaving its file inventory stale; Guided refuses an unowned Standard install.
-Neither method automatically logs you out.
-
-These installation paths are available with 1.1.0. Published 1.0.0 contains the
-earlier Guided helper; its platform check still accepts Fedora 44 x86_64 only.
+The earlier Python-based **Guided** installer (`guided-install.sh` /
+`install-release.py`) is **legacy** and is no longer recommended for new
+installations. It remains documented [below](#legacy-guided-installer-python)
+so existing Guided installations can be uninstalled cleanly (without purging
+data) before switching to Standard. Standard refuses an existing Guided receipt
+rather than leaving its file inventory stale. Neither method automatically logs
+you out.
 
 ## Requirements and verification
 
@@ -139,7 +132,25 @@ it also deletes all contents of the app's data/config directories, including
 notes, History, folders and backups stored there. There is no extra confirmation
 or undo. Keep any backup you need outside those directories.
 
-## Guided installation and updates
+## Legacy: Guided installer (Python)
+
+> **Legacy / not recommended for new installations.** Use
+> [Standard installation](#standard-installation-and-updates) (`install.sh`)
+> instead. The Python Guided helper (`guided-install.sh` / `install-release.py`)
+> is kept for backward compatibility and for cleanly uninstalling existing
+> Guided installations.
+
+### Migrating from Guided to Standard
+
+Uninstall the existing Guided installation (this preserves all notes, folders,
+History, settings, and backups), then run `install.sh`:
+
+```sh
+python3 "$HOME/Applications/GnomeClipNotes/install-release.py" --uninstall
+curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install.sh | bash
+```
+
+### Legacy Guided reference
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/guided-install.sh | bash
@@ -249,6 +260,26 @@ GTK4/libadwaita notes client that connects locally or over SSH to
 
 - **Fedora:** `gtk4`, `libadwaita`, `libsoup3`, `webkitgtk6.0`, `openssh-clients`
 - **Ubuntu:** `libgtk-4-1`, `libadwaita-1-0`, `libsoup-3.0-0`, `libwebkitgtk-6.0-4`, `openssh-client`
+- **Arch / derivatives (e.g. Omarchy):** `gtk4`, `libadwaita`, `libsoup3`, `webkitgtk-6.0`, `openssh`
+
+WebKitGTK 6.0 is required at runtime even if you later choose Native preview.
+On minimal desktops where it is not preinstalled, install your distribution's
+WebKitGTK 6.0 package via its package manager before launching the companion.
+
+### SSH setup (remote notes)
+
+SSH mode runs `ssh` in non-interactive `BatchMode=yes` and cannot prompt for a
+password:
+
+1. On the Linux host running `gnome-clip-notes`, make sure the SSH server (`sshd`)
+   is enabled and reachable.
+2. On the client machine, set up key-based authentication and verify passwordless
+   login:
+
+```sh
+ssh-keygen -t ed25519
+ssh-copy-id user@host
+```
 
 ### Standalone install and update
 
@@ -326,7 +357,14 @@ using the existing `gnome-clip-notes --bridge` JSONL protocol.
 
 - **macOS 14 (Sonoma)** or newer (Apple Silicon `arm64` or Intel `x86_64`).
 - Passwordless SSH key access (`BatchMode=yes`) to a Linux machine running
-  `gnome-clip-notes` `1.7.0+`.
+  `gnome-clip-notes` `1.7.0+` with an active SSH server (`sshd`). Interactive
+  password prompts are not supported; on your Mac, generate and copy a key if
+  you have not already:
+
+  ```sh
+  ssh-keygen -t ed25519
+  ssh-copy-id user@host
+  ```
 
 ### One-line install and uninstall
 

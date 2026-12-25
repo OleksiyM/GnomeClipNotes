@@ -72,8 +72,8 @@ dedicated packages and one-line installers. Also adds the portable **AI agent sk
 
 ## Install
 
-Two installation paths, **the same complete app**. Both verify SHA256 and can
-check signed provenance.
+Standalone shell scripts verify SHA-256 and can check signed GitHub provenance.
+Notes and settings are retained during updates.
 
 ### Requirements
 
@@ -81,21 +81,20 @@ Use a recent GNOME distribution such as Fedora or Ubuntu, on Wayland, with a
 working systemd user session and compatible GTK4, libadwaita, libsoup3 and
 WebKitGTK 6 runtime libraries. Arch and derivatives may work, but compatibility
 needs verification. See [runtime packages, compatibility evidence and manual
-installation](docs/installation.md#requirements-and-verification), or use Guided
-for a dependency offer on its listed platforms.
+installation](docs/installation.md#requirements-and-verification).
 
-### Standard install — recommended
+### Standard install
 
-For users who manage dependencies themselves. Short standalone shell scripts;
-no Python, automatic package installation or rollback. **Install dependencies,
-save/close editors, disable the extension and quit the app first.** Closing Library
-does not stop the service. See the [preparation commands](docs/installation.md#standard-installation-and-updates).
+Short standalone shell scripts; no Python, automatic package installation or
+rollback. **Install dependencies, save/close editors, disable the extension and
+quit the app first.** Closing Library does not stop the service. See the
+[preparation commands](docs/installation.md#standard-installation-and-updates).
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install.sh | bash
 ```
 
-Standard reports skipped provenance when gh is missing or too old;
+Standard reports skipped provenance when `gh` is missing or too old;
 `--require-provenance` makes it mandatory. A failed verification stops installation.
 Uninstall, keeping notes and settings:
 
@@ -103,19 +102,11 @@ Uninstall, keeping notes and settings:
 curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/uninstall.sh | bash
 ```
 
-### Guided install — help with setup and updates
-
-For users who want a dependency offer, coordinated service shutdown and recovery
-of previous program files. Requires Python 3 and a listed platform. Save/close
-editors first; installed but incompatible gh must be upgraded or Standard used instead.
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/guided-install.sh | bash
-```
-
-Guided uninstall: `python3 "$HOME/Applications/GnomeClipNotes/install-release.py" --uninstall`.
-Use the same method for updates; uninstall the previous method without purging data
-before switching. [Requirements and method comparison](docs/installation.md).
+> **Legacy Python Guided installer:** `guided-install.sh` / `install-release.py`
+> is now legacy and no longer recommended for new installations. If you
+> previously installed with Guided, uninstall it first without purging data
+> (`python3 "$HOME/Applications/GnomeClipNotes/install-release.py" --uninstall`)
+> and switch to `install.sh`. See [Legacy Guided installer](docs/installation.md#legacy-guided-installer-python).
 
 Prefer doing it yourself? Follow the
 [manual archive installation and runtime requirements](docs/installation.md#manual-installation-from-an-archive).
@@ -150,7 +141,10 @@ curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/uninst
 ```
 
 See [Linux desktop companion installation](docs/installation.md#linux-desktop-companion-optional)
-for runtime dependencies, SSH setup, and manual archive installation.
+for runtime dependencies (make sure **WebKitGTK 6.0** is installed via your
+distro's package manager if missing), passwordless SSH key setup (`sshd` on the
+host, `ssh-keygen -t ed25519` + `ssh-copy-id user@host` on the client), and
+manual archive installation.
 
 ### macOS companion (optional)
 
@@ -173,6 +167,8 @@ curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/uninst
 
 Manual DMG downloads (`gnome-clip-notes-companion-<VERSION>-macos-arm64.dmg` /
 `x86_64.dmg`) are on [GitHub Releases](https://github.com/OleksiyM/GnomeClipNotes/releases).
+SSH mode uses `BatchMode=yes` and requires an active SSH server (`sshd`) on the
+Linux host plus SSH key authentication (`ssh-keygen -t ed25519` + `ssh-copy-id user@host`).
 See [macOS companion installation](docs/installation.md#macos-companion-optional)
 and [companion-macos/README.md](companion-macos/README.md) for SSH setup and
 building from source with Apple Command Line Tools.

@@ -75,19 +75,14 @@
     </section>
     <section id="install" aria-labelledby="install-title">
       <h2 id="install-title">A small app. A straightforward install.</h2>
-      <p>Both install the same app. <strong>Standard</strong> installs it directly; <strong>Guided</strong> helps with dependencies, shutdown and recovery.</p>
-      <p>Both check SHA-256 and can verify signed provenance. Use the same path for updates; uninstall the previous method first if switching. Notes are kept by default.</p>
+      <p>Installs the app, Full preview helper and GNOME Shell extension as a version-matched set. Verifies SHA-256 and can check signed provenance. Notes and settings are kept on updates.</p>
       <p>Requires a recent GNOME desktop on Wayland and compatible runtime libraries. See the <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/docs/installation.md#requirements-and-verification">requirements and compatibility guide</a>.</p>
-      <div class="install-tabs" role="tablist" aria-label="Installation method" hidden>
-        <button type="button" id="standard-tab" role="tab" aria-selected="true" aria-controls="standard-install">Standard install</button>
-        <button type="button" id="guided-tab" role="tab" aria-selected="false" aria-controls="guided-install" tabindex="-1">Guided install</button>
-      </div>
       <div id="standard-install">
-        <h3>Standard — you prepare, the script installs</h3>
-        <p>Install the <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/docs/installation.md#runtime-packages">runtime dependencies</a>, save and close editors, disable the extension and quit the app first. No Python, package installation, forced process termination or rollback.</p>
+        <h3>Standard install</h3>
+        <p>Install the <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/docs/installation.md#runtime-packages">runtime dependencies</a>, save and close editors, disable the extension and quit the app first. Standalone shell script — no Python, package installation, forced process termination or rollback.</p>
         <div class="command-block">
           <div class="command-toolbar"><span>Terminal</span>
-            <button class="copy-command" type="button" data-copy="standard-command" aria-label="Copy Standard command" title="Copy Standard command" hidden>
+            <button class="copy-command" type="button" data-copy="standard-command" aria-label="Copy install command" title="Copy install command" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="copy-icon"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g><path class="copied-icon" d="m5 12 4 4L19 6"/></svg>
               <span>Copy</span>
             </button>
@@ -95,22 +90,7 @@
           <pre><code id="standard-command">curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install.sh | bash</code></pre>
         </div>
         <p id="standard-command-status" class="copy-feedback" role="status" aria-live="polite"></p>
-        <p class="status">If gh is missing or too old, Standard reports skipped provenance verification. Use --require-provenance to require it. Failed verification always stops installation.</p>
-      </div>
-      <div id="guided-install">
-        <h3>Guided — help with setup and updates</h3>
-        <p>Use this if you want a dependency offer, editor-aware shutdown and recovery of the previous program files on installation failure. Requires Python 3. Limited to explicitly listed systems; save and close editors first.</p>
-        <div class="command-block">
-          <div class="command-toolbar"><span>Terminal</span>
-            <button class="copy-command" type="button" data-copy="guided-command" aria-label="Copy Guided command" title="Copy Guided command" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="copy-icon"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g><path class="copied-icon" d="m5 12 4 4L19 6"/></svg>
-              <span>Copy</span>
-            </button>
-          </div>
-          <pre><code id="guided-command">curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/guided-install.sh | bash</code></pre>
-        </div>
-        <p id="guided-command-status" class="copy-feedback" role="status" aria-live="polite"></p>
-        <p class="status">Guided stops if an installed gh is incompatible. It does not require gh when absent, unless --require-provenance is supplied.</p>
+        <p class="status">If gh is missing or too old, provenance verification is reported as skipped. Use <code>--require-provenance</code> to require it. Failed verification always stops installation.</p>
       </div>
       <aside class="activation-note" aria-label="After installation">
         <h3>After installation: enable clipboard capture</h3>
@@ -140,7 +120,7 @@
           <pre><code id="companion-command">curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install-companion.sh | bash</code></pre>
         </div>
         <p id="companion-command-status" class="copy-feedback" role="status" aria-live="polite"></p>
-        <p class="status">Separate archive (<code>gnome-clip-notes-companion-*.tar.gz</code>) with SHA-256 and provenance verification. See the <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/docs/installation.md#linux-desktop-companion-optional">Companion install guide</a> or <a href="https://github.com/OleksiyM/GnomeClipNotes/releases">Release downloads</a>.</p>
+        <p class="status">Separate archive (<code>gnome-clip-notes-companion-*.tar.gz</code>) with SHA-256 and provenance verification. Requires <strong>WebKitGTK 6.0</strong> (install via your distro's package manager if missing); SSH mode requires an active SSH server on the host and passwordless SSH keys (<code>ssh-keygen -t ed25519</code> &amp; <code>ssh-copy-id user@host</code>). See the <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/docs/installation.md#linux-desktop-companion-optional">Companion install guide</a> or <a href="https://github.com/OleksiyM/GnomeClipNotes/releases">Release downloads</a>.</p>
       </aside>
       <aside class="activation-note" aria-label="Optional macOS companion">
         <h3 class="companion-heading"><img src="assets/companion-icon.svg" width="28" height="28" alt="">Optional: macOS companion (.dmg)</h3>
@@ -155,7 +135,7 @@
           <pre><code id="macos-companion-command">curl -fsSL https://raw.githubusercontent.com/OleksiyM/GnomeClipNotes/main/install-companion-macos.sh | bash</code></pre>
         </div>
         <p id="macos-companion-command-status" class="copy-feedback" role="status" aria-live="polite"></p>
-        <p class="status">Verifies SHA-256 (and optional provenance), installs to <strong>/Applications</strong>, and clears <code>com.apple.quarantine</code> on the ad-hoc signed build. Manual downloads: <a href="https://github.com/OleksiyM/GnomeClipNotes/releases">Release downloads</a> · <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/docs/installation.md#macos-companion-optional">macOS install guide</a> · <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/companion-macos/README.md">source build</a>.</p>
+        <p class="status">Verifies SHA-256 (and optional provenance), installs to <strong>/Applications</strong>, and clears <code>com.apple.quarantine</code> on the ad-hoc signed build. SSH mode uses <code>BatchMode=yes</code> and requires an active SSH server on the Linux host plus passwordless SSH keys (<code>ssh-keygen -t ed25519</code> &amp; <code>ssh-copy-id user@host</code>). Manual downloads: <a href="https://github.com/OleksiyM/GnomeClipNotes/releases">Release downloads</a> · <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/docs/installation.md#macos-companion-optional">macOS install guide</a> · <a href="https://github.com/OleksiyM/GnomeClipNotes/blob/main/companion-macos/README.md">source build</a>.</p>
       </aside>
       <aside class="activation-note" aria-label="Optional IDE companion">
         <h3>Optional: IDE companion extension (.vsix)</h3>

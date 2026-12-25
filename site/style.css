@@ -41,9 +41,7 @@ figcaption { margin-top: 12px; }
 .gallery-frame img { width: 100%; height: 100%; object-fit: contain; border: 0; border-radius: 0; box-shadow: none; }
 #install { border-top: 1px solid var(--line); }
 #install h3 { margin-top: 32px; }
-.install-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
-.install-tabs button, .copy-command { border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; background: var(--surface); color: var(--text); }
-.install-tabs [aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.copy-command { border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; background: var(--surface); color: var(--text); }
 .command-block { margin: 20px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .command-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 0 20px; color: var(--muted); font-size: .8rem; }
 .command-block pre { margin: 0; border: 0; background: transparent; padding-top: 14px; }
@@ -54,7 +52,7 @@ figcaption { margin-top: 12px; }
 .copy-command[data-state="copied"] .copy-icon { display: none; }
 .copy-command[data-state="copied"] .copied-icon { display: initial; }
 @media (hover: hover) {
-  .copy-command:hover:not(:disabled):not([data-state="copied"]), .install-tabs button:hover:not([aria-selected="true"]) { background: var(--control-hover); border-color: var(--accent); }
+  .copy-command:hover:not(:disabled):not([data-state="copied"]) { background: var(--control-hover); border-color: var(--accent); }
   .copy-command:hover:not(:disabled) { box-shadow: 0 2px 5px #18251c26; }
 }
 .copy-command:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 1px 3px #18251c33; }

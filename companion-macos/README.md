@@ -12,7 +12,13 @@ Command Line Tools alone on macOS 14 or newer (Apple Silicon and Intel).
 - **macOS 14 (Sonoma)** or newer (tested target range includes macOS 14, 15, and 27)
 - **Apple Command Line Tools** (`xcode-select --install`) for building from source
 - Passwordless SSH key access (`BatchMode=yes`) to your Linux hub running
-  `gnome-clip-notes` `1.7.0+`
+  `gnome-clip-notes` `1.7.0+` with an active SSH server (`sshd`). Interactive
+  password login is not supported — on your Mac, set up a key once:
+
+  ```sh
+  ssh-keygen -t ed25519
+  ssh-copy-id user@host
+  ```
 
 ## Build, test, and run from source
 

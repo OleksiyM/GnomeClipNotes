@@ -1,8 +1,8 @@
 # Project website
 
-Plain HTML/CSS with a small optional JavaScript enhancement for install tabs and
-copy buttons; no build system, external fonts or analytics. Without JavaScript,
-both installation commands remain visible and selectable.
+Plain HTML/CSS with a small optional JavaScript enhancement for copy buttons;
+no build system, external fonts or analytics. Without JavaScript, all
+installation commands remain visible and selectable.
 Open `index.html` locally or serve this directory with a static HTTP server.
 
 Command blocks share an icon + Copy button in their top-right toolbar. Hover,

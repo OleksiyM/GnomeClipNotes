@@ -1,15 +1,16 @@
 # Installation and update design
 
-## Two deliberately different paths
+## Standard installation and legacy Guided path
 
-`install.sh` / `uninstall.sh` are standalone **Standard** shell scripts, based on
-the maintainer's tested Ubuntu scripts. Users provide dependencies, save/close
-editors, disable capture and stop the service beforehand. No Python, process
-killing, package installation, update-lock protocol or automatic rollback is
-promised for Standard. SHA256 precedes extraction; supported gh verifies provenance,
-missing/old gh is explicitly skipped unless required. A failed verification stops.
-Installation/removal leave user data alone unless uninstall explicitly receives
-`--purge`. A Guided receipt blocks Standard to avoid corrupting ownership records.
+`install.sh` / `uninstall.sh` are the primary standalone **Standard** shell
+scripts, based on the maintainer's tested scripts. Users provide dependencies,
+save/close editors, disable capture and stop the service beforehand. No Python,
+process killing, package installation, update-lock protocol or automatic
+rollback is promised for Standard. SHA256 precedes extraction; supported gh
+verifies provenance, missing/old gh is explicitly skipped unless required. A
+failed verification stops. Installation/removal leave user data alone unless
+uninstall explicitly receives `--purge`. A legacy Guided receipt blocks Standard
+to avoid corrupting ownership records.
 
 **GnomeClipNotes Companion** is packaged and distributed separately as
 `gnome-clip-notes-companion-VERSION-ARCH.tar.gz` via `scripts/package-companion.py`
@@ -34,10 +35,12 @@ Standalone Bash 3.2-compatible `install-companion-macos.sh` /
 `~/Applications` / `GNOME_CLIP_NOTES_COMPANION_APP_DIR`), and clear
 `com.apple.quarantine` after verification.
 
-The remaining transaction/consent/recovery contract below belongs to **Guided**:
-`guided-install.sh` and the packaged `scripts/install-release.py`. Do not impose
-all of it on Standard or let the two methods silently overwrite one another.
-Switch by uninstalling the previous method without purging data.
+The remaining transaction/consent/recovery contract below belongs to the
+**legacy Guided** installer: `guided-install.sh` and the packaged
+`scripts/install-release.py` (maintenance-only; no longer recommended for new
+installations or shown on the website). Do not impose all of it on Standard or
+let the two methods silently overwrite one another. Switch by uninstalling the
+previous method without purging data.
 
 Builds target Fedora 44 x86_64 and aarch64 (both passed native CI for 1.1.0;
 ARM desktop validation remains pending).
